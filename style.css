@@ -172,7 +172,9 @@ h1 {
 }
 .power {
   background: #37353e;
-  transition: background-color 140ms, box-shadow 140ms;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms;
   border-radius: 50%;
   width: 58px;
   height: 58px;
@@ -185,11 +187,9 @@ h1 {
 @media (hover: hover) and (pointer: fine) {
   .power:hover {
     background: #51495f;
-    box-shadow: 0 0 0 4px #cdb1ff26;
   }
   .power[aria-pressed="true"]:hover {
     background: #dfccff;
-    box-shadow: 0 0 0 4px #cdb1ff40;
   }
 }
 .power:focus-visible {
