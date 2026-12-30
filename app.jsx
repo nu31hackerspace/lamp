@@ -1,3 +1,4 @@
+import { PowerButton } from "./components/ui/power-button.jsx";
 import { Button } from "./components/ui/button.jsx";
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
@@ -9,7 +10,6 @@ import {
   Settings2,
   ArrowLeft,
   Lightbulb,
-  Power,
   Sun,
   Palette,
   Check,
@@ -139,7 +139,7 @@ function DeviceRow({ device, open, edit, remember }) {
   }, [device.host]);
   return (
     <li>
-      <Button variant="custom" className="device" onClick={() => open(device)}>
+      <Button variant="ghost" className="device" onClick={() => open(device)}>
         <i className={status === "On" ? "lit" : ""}>
           <Lightbulb />
         </i>
@@ -150,8 +150,7 @@ function DeviceRow({ device, open, edit, remember }) {
         </div>
         <small>{status}</small>
       </Button>
-      <Button variant="custom"
-        className="settings"
+      <Button variant="ghost"
         aria-label={"Edit " + device.name}
         onClick={() => edit(device)}
         icon={<Settings2 size={19} />}
@@ -178,7 +177,7 @@ function Scan({ devices, edit }) {
   const results = scan?.results?.filter(d => !devices.some(saved => saved.host === d.host));
   return (
     <>
-      <Button variant="ghost" className="quick scan" onClick={start}>
+      <Button variant="ghost" className="scan" onClick={start}>
         <Wifi size={19} />
         {scan?.busy ? "Cancel scan" : scan ? "Scan again" : "Scan for WLED devices"}
       </Button>
@@ -191,7 +190,7 @@ function Scan({ devices, edit }) {
       {!!results?.length && <ul>
         {results.map(({ host, name, lc }) => (
           <li key={host}>
-            <Button variant="custom" className="device" onClick={() => edit({ suggested: host, name, lc })}>
+            <Button variant="ghost" className="device" onClick={() => edit({ suggested: host, name, lc })}>
               <i><Lightbulb /></i>
               <div><b>{name}</b><small>{host.slice(7)} · {capabilityName(lc)}</small></div>
               <Plus size={20} /> Add
@@ -395,14 +394,14 @@ function WhiteEffects({ lamp, change, host }) {
           return (
             <Button
               key={id}
-              variant={selected ? "primary" : "ghost"}
+              size="sm"
+              variant="ghost"
               icon={<Icon size={21} aria-hidden="true" />}
               aria-pressed={selected}
               disabled={unavailable}
               title={unavailable ? "Unavailable on this firmware" : undefined}
               onClick={() => change({ on: true, fx: id })}>
               {name}
-              {selected && <Check size={16} aria-hidden="true" />}
             </Button>
           );
         })}
@@ -491,8 +490,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
       }}
     >
       <header>
-        <Button variant="custom"
-          className="settings"
+        <Button variant="ghost"
           aria-label="Back to devices"
           onClick={() => history.back()}
           icon={<ArrowLeft />}
@@ -516,13 +514,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
               <h1>{name}</h1>
               <small className="type">{capabilityName(lc)}</small>
             </div>
-            <Button variant="custom"
-              aria-label="Power"
-              aria-pressed={on}
-              className="power"
-              onClick={() => change({ on: !on })}
-              icon={<Power size={26} />}
-            />
+            <PowerButton on={on} onToggle={() => change({ on: !on })} />
           </div>
           <div className="row">
             <Sun />
@@ -588,7 +580,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
               <div className="colors">
                 {colors.map((c, i) =>
                   i === 0 && !hasWhite ? null : (
-                    <Button variant="custom"
+                    <Button variant="ghost"
                       key={c}
                       title={i ? c : "Warm white"}
                       aria-label={
@@ -626,7 +618,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
           </h2>
           <footer>
             {scenes.map(([name, c, b], i) => (
-              <Button variant="custom"
+              <Button variant="ghost"
                 key={name}
                 aria-pressed={on && color === c && bri === Math.round(b * 2.55)}
                 onClick={() =>

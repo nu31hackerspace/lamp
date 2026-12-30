@@ -28,22 +28,25 @@ label {
   align-items: center;
   justify-content: center;
 }
-.btn {
+.btn, .power {
   appearance: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   transition: background-color 140ms, border-color 140ms, color 140ms;
 }
 .btn:disabled { cursor: not-allowed; opacity: .4; }
-:where(.btn-primary, .btn-ghost) {
+:where(.btn) {
+  border: 2px solid transparent;
   gap: 8px;
   border-radius: 14px;
   font-weight: 600;
 }
-:where(.btn-md:not(.btn-custom)) { min-height: 48px; padding: 0 20px; }
-:where(.btn-sm:not(.btn-custom)) { min-height: 36px; padding: 0 12px; }
+:where(.btn-md) { min-height: 48px; padding: 0 20px; }
+:where(.btn-sm) { min-height: 36px; padding: 0 12px; }
 .btn-icon { padding: 0; }
 .btn-sm.btn-icon { width: 36px; }
+.btn-md.btn-icon { width: 48px; }
+.btn-ghost[aria-pressed="true"] { border-color: #cdb1ff; }
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:enabled:hover { background-color: #dfccff; }
   .btn-ghost:enabled:hover { background-color: #302d39; }
@@ -76,7 +79,6 @@ img {
   font-size: 14px;
   color: #beb7cb;
 }
-.settings,
 label {
   background: #201f26;
   border: 1px solid #34323b;
@@ -97,10 +99,6 @@ form .row button {
 .row > svg,
 h2 svg {
   color: #cbb0ff;
-}
-.settings {
-  width: 42px;
-  padding: 0;
 }
 section {
   display: grid;
@@ -263,6 +261,9 @@ input[type="color"] {
   margin-top: 21px;
 }
 .colors button {
+  padding: 0;
+  min-height: 0;
+  border: 0;
   width: 8.2%;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -284,6 +285,8 @@ footer {
   gap: 18px;
 }
 footer button {
+  padding: 0;
+  border: 0;
   position: relative;
   overflow: hidden;
   border-radius: 19px;
@@ -314,13 +317,13 @@ p {
 }
 form input,
 form > button {
-  padding: 13px;
-  border-radius: 13px;
   width: 100%;
   margin-top: 10px;
   font: inherit;
 }
 form input {
+  padding: 13px;
+  border-radius: 13px;
   border: 1px solid #56515f;
   background: #111015;
 }
@@ -446,13 +449,7 @@ form input {
   max-width: 320px;
   margin: auto;
 }
-.add {
-  padding: 16px;
-  width: 100%;
-  gap: 8px;
-  border-radius: 16px;
-  font-weight: 600;
-}
+.add { width: 100%; }
 .devices form p {
   margin: 20px 0 0;
 }
@@ -467,7 +464,7 @@ article h1 {
   min-width: 0;
 }
 .power,
-.settings,
+.btn-icon,
 .device i {
   flex-shrink: 0;
 }
@@ -488,11 +485,6 @@ article h1 {
     height: 34px;
   }
 }
-.quick {
-  margin: 18px auto;
-  color: #d1bcff;
-  padding: 10px;
-}
 .type {
   font-size: 14px;
   color: #c6b2e7;
@@ -507,13 +499,7 @@ input.temperature[type="range"] {
   color: #cac4d2;
   margin-bottom: 18px;
 }
-.scan {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: center;
-  min-height: 44px;
-}
+.scan { margin: 18px auto; }
 .scanMessage:not(:empty) {
   text-align: center;
   color: #beb7cb;
@@ -537,27 +523,6 @@ input.temperature[type="range"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.effectOptions .btn {
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 18px;
-  background: #201f26;
-  border: 1px solid #38363f;
-  border-radius: 16px;
-  font-weight: 600;
-}
-.effectOptions svg { color: #cdb1ff; }
-.effectOptions svg:last-child:not(:first-child) { margin-left: auto; }
-.effectOptions .btn.btn-primary {
-  background: #392c4c;
-  border-color: #cdb1ff;
-}
-@media (hover: hover) and (pointer: fine) {
-  .effectOptions .btn-primary:enabled:hover { background-color: #493960; }
-}
-.effectOptions .btn:enabled:active { background-color: #514263; }
-
 @media (max-width: 680px) {
   .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .effectOptions .btn { gap: 7px; padding: 14px 10px; font-size: 14px; }
 }

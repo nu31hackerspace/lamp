@@ -8,7 +8,6 @@ export const buttonVariants = cva("btn", {
     variant: {
       primary: "btn-primary",
       ghost: "btn-ghost",
-      custom: "btn-custom",
     },
     size: { sm: "btn-sm", md: "btn-md" },
     iconOnly: { true: "btn-icon" },
