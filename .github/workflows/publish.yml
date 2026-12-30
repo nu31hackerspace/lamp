@@ -66,11 +66,16 @@ jobs:
               "$USERNAME@$HOST" deploy
       - name: Verify production PWA
         run: |
-          if ! getent ahosts lamp.nu31.space >/dev/null; then
-            echo "::warning::lamp.nu31.space has no DNS record yet. Public check pending."
-            exit 0
-          fi
-          curl -fsS --retry 5 --retry-all-errors https://lamp.nu31.space/ -o "$RUNNER_TEMP/live.html"
-          grep -F 'LAMP_NU31' "$RUNNER_TEMP/live.html"
-          curl -fsS --retry 5 --retry-all-errors https://lamp.nu31.space/sw.js -o "$RUNNER_TEMP/live-worker.js"
-          grep -F 'self.oninstall' "$RUNNER_TEMP/live-worker.js"
+          set -euo pipefail
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 10 https://lamp.nu31.space/ -o "$RUNNER_TEMP/live.html" &&
+               grep -qF 'LAMP_NU31' "$RUNNER_TEMP/live.html" &&
+               curl -fsS --max-time 10 https://lamp.nu31.space/sw.js -o "$RUNNER_TEMP/live-worker.js" &&
+               grep -qF 'self.oninstall' "$RUNNER_TEMP/live-worker.js"; then
+              echo "LAMP_NU31 and its service worker are available."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The public endpoint did not serve the expected PWA."
+          exit 1
