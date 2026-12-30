@@ -41,12 +41,10 @@ label {
   border-radius: 14px;
   font-weight: 600;
 }
-:where(.btn-md) { min-height: 48px; padding: 0 20px; }
-:where(.btn-sm) { min-height: 36px; padding: 0 12px; }
-.btn-icon { padding: 0; }
-.btn-sm.btn-icon { width: 36px; }
-.btn-md.btn-icon { width: 48px; }
-.btn-ghost[aria-pressed="true"] { border-color: #cdb1ff; }
+:where(.btn) { min-height: 48px; padding: 0 20px; }
+.btn-icon { width: 42px; min-height: 42px; padding: 0; }
+.btn-selected { border-color: #cdb1ff; }
+.btn svg { flex-shrink: 0; }
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:enabled:hover { background-color: #dfccff; }
   .btn-ghost:enabled:hover { background-color: #302d39; }
@@ -455,14 +453,14 @@ form input {
   max-width: 320px;
   margin: auto;
 }
-.add { width: 100%; }
+.advanced > .btn { width: 100%; }
 dialog form p {
   margin: 20px 0 0;
 }
 dialog form .btn-primary {
   margin-top: 22px;
 }
-.remove {
+.btn-danger {
   color: #ffa6ac;
 }
 article h1 {
@@ -505,7 +503,7 @@ input.temperature[type="range"] {
   color: #cac4d2;
   margin-bottom: 18px;
 }
-.scan { margin: 18px auto; }
+.scan { display: flex; justify-content: center; margin: 18px auto; }
 .scanMessage:not(:empty) {
   text-align: center;
   color: #beb7cb;
@@ -529,6 +527,7 @@ input.temperature[type="range"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
+.effectOptions .btn { min-height: 36px; padding: 0 12px; }
 @media (max-width: 680px) {
   .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }

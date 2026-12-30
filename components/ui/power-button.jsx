@@ -1,5 +1,5 @@
 import React from "react";
-import { Power } from "lucide-react";
+import { Icon } from "./icon.jsx";
 
 export function PowerButton({ on, onToggle, label = "Power", disabled = false }) {
   return (
@@ -11,7 +11,7 @@ export function PowerButton({ on, onToggle, label = "Power", disabled = false })
       aria-pressed={on}
       onClick={onToggle}
     >
-      <Power size={26} aria-hidden="true" />
+      <Icon name="lucide:power" size={26} />
     </button>
   );
 }

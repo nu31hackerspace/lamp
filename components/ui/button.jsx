@@ -2,27 +2,33 @@
 // Copyright (c) 2026 NU 31 Hacker Space. See PRISMO-LICENSE.
 import { cva } from "class-variance-authority";
 import React from "react";
+import { Icon } from "./icon.jsx";
 
-export const buttonVariants = cva("btn", {
+const buttonVariants = cva("btn", {
   variants: {
-    variant: {
+    style: {
       primary: "btn-primary",
       ghost: "btn-ghost",
+      option: "btn-ghost",
+      selected: "btn-ghost btn-selected",
+      danger: "btn-ghost btn-danger",
     },
-    size: { sm: "btn-sm", md: "btn-md" },
-    iconOnly: { true: "btn-icon" },
   },
-  defaultVariants: { variant: "primary", size: "md", iconOnly: false },
+  defaultVariants: { style: "primary" },
 });
 
-export function Button({ variant, size, icon, className, children, type = "button", ...props }) {
-  const iconOnly = icon !== undefined && children === undefined;
-  const classes = buttonVariants({ variant, size, iconOnly, className });
-
+export function Button({ text, style, trailingIcon, onClick, disabled, submit = false }) {
+  const isOption = style === "option" || style === "selected";
   return (
-    <button type={type} className={classes} {...props}>
-      {icon}
-      {children}
+    <button
+      type={submit ? "submit" : "button"}
+      className={buttonVariants({ style })}
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={isOption ? style === "selected" : undefined}
+    >
+      {String(text)}
+      {trailingIcon && <Icon name={trailingIcon} size={19} />}
     </button>
   );
 }

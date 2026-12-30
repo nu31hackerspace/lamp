@@ -1,10 +1,11 @@
+import { iconData } from "./components/ui/icon-data.js";
 import { build } from "esbuild";
 import { cpSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 const release = JSON.parse(readFileSync("package.json", "utf8")).version;
 cpSync("public", "dist", { recursive: true });
 await build({
   entryPoints: ["app.jsx"],
-  define: { __APP_VERSION__: JSON.stringify(release) },
+  define: { __ICONS__: JSON.stringify(iconData), __APP_VERSION__: JSON.stringify(release) },
   bundle: true,
   minify: true,
   outfile: "dist/app.js",

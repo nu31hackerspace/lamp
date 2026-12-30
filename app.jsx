@@ -6,24 +6,7 @@ import { loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
 import { encode, request, singleWhiteOutput, capabilityName } from "./wled.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Settings2,
-  ExternalLink,
-  ArrowLeft,
-  Lightbulb,
-  Sun,
-  Palette,
-  Check,
-  Wifi,
-  X,
-  Layers,
-  Flame,
-  FlameKindling,
-  Waves,
-  HeartPulse,
-  AudioLines,
-  Plus,
-} from "lucide-react";
+import { Icon, IconButton } from "./components/ui/icon.jsx";
 import "./style.css";
 
 const scenes = [
@@ -156,9 +139,9 @@ function DeviceRow({ device, open, remember }) {
   }, [device.host]);
   return (
     <li>
-      <Button variant="ghost" className="device" onClick={() => open(device)}>
+      <button type="button" className="device" onClick={() => open(device)}>
         <i className={on ? "lit" : ""}>
-          <Lightbulb />
+          <Icon name="lucide:lightbulb" />
         </i>
         <div>
           <b>{device.name}</b>
@@ -166,7 +149,7 @@ function DeviceRow({ device, open, remember }) {
           <small>{type}</small>
         </div>
         <small>{pending ? "Updating…" : status}</small>
-      </Button>
+      </button>
       <PowerButton
         label={`Power for ${device.name}`}
         on={on}
@@ -195,10 +178,10 @@ function Scan({ devices, edit }) {
   const results = scan?.results?.filter(d => !devices.some(saved => saved.host === d.host));
   return (
     <>
-      <Button variant="ghost" className="scan" onClick={start}>
-        <Wifi size={19} />
-        {scan?.busy ? "Cancel scan" : scan ? "Scan again" : "Scan for WLED devices"}
-      </Button>
+      <div className="scan">
+        <Button style="ghost" trailingIcon="lucide:wifi" onClick={start}
+          text={scan?.busy ? "Cancel scan" : scan ? "Scan again" : "Scan for WLED devices"} />
+      </div>
       <div role="status" className="scanMessage">
         {scan?.busy ? "Looking for lamps on your Wi-Fi…" :
           results?.length ? "Found on your network" :
@@ -208,11 +191,11 @@ function Scan({ devices, edit }) {
       {!!results?.length && <ul>
         {results.map(({ host, name, lc }) => (
           <li key={host}>
-            <Button variant="ghost" className="device" onClick={() => edit({ suggested: host, name, lc })}>
-              <i><Lightbulb /></i>
+            <button type="button" className="device" onClick={() => edit({ suggested: host, name, lc })}>
+              <i><Icon name="lucide:lightbulb" /></i>
               <div><b>{name}</b><small>{host.slice(7)} · {capabilityName(lc)}</small></div>
-              <Plus size={20} /> Add
-            </Button>
+              Add <Icon name="lucide:plus" size={20} />
+            </button>
           </li>
         ))}
       </ul>}
@@ -281,7 +264,7 @@ function App() {
       ) : (
         <div className="empty">
           <i className="lit">
-            <Lightbulb size={46} />
+            <Icon name="lucide:lightbulb" size={46} />
           </i>
           <h2>Add your first lamp</h2>
           <p>
@@ -302,10 +285,7 @@ function App() {
       <Scan devices={devices} edit={edit} />
       <details className="advanced">
         <summary>Advanced</summary>
-        <Button className="add" onClick={() => edit({})}>
-          <Plus size={20} />
-          Enter IP manually
-        </Button>
+        <Button text="Enter IP manually" trailingIcon="lucide:plus" onClick={() => edit({})} />
       </details>
       <small className="appVersion">LAMP_NU31 v{__APP_VERSION__}</small>
     </main>
@@ -342,11 +322,7 @@ function App() {
           >
             <div className="row">
               {editing.host ? "Device settings" : "Add device"}
-              <Button variant="ghost" size="sm"
-                aria-label="Close"
-                onClick={() => dialog.current.close()}
-                icon={<X />}
-              />
+              <IconButton label="Close" icon="lucide:x" onClick={() => dialog.current.close()} />
             </div>
             <p>Device name</p>
             <input
@@ -367,22 +343,18 @@ function App() {
               required
               onInput={(e) => e.target.setCustomValidity("")}
             />
-            <Button type="submit">
-              {editing.host ? "Save changes" : "Add device"}
-            </Button>
+            <Button submit text={editing.host ? "Save changes" : "Add device"} />
             {editing.host && (
               <>
                 <a className="wledSettings" href={editing.host + "/settings"}
                   target="_blank" rel="noopener noreferrer">
-                  Open WLED settings <ExternalLink size={16} aria-hidden="true" />
+                  Open WLED settings <Icon name="lucide:external-link" size={16} />
                 </a>
-                <Button variant="ghost" className="remove" onClick={() => {
+                <Button text="Remove device" style="danger" onClick={() => {
                   if (!confirm("Remove " + editing.name + " from this app?")) return;
                   store(devices.filter((d) => d.host !== editing.host));
                   history.back();
-                }}>
-                  Remove device
-                </Button>
+                }} />
               </>
             )}
           </form>
@@ -393,12 +365,12 @@ function App() {
 }
 
 const whiteEffects = [
-  [0, "Solid color", Sun],
-  [88, "Candle", Flame],
-  [12, "Fade", Waves],
-  [45, "Fire flicker", FlameKindling],
-  [100, "Heartbeat", HeartPulse],
-  [130, "Juggles", AudioLines],
+  [0, "Solid color", "lucide:sun"],
+  [88, "Candle", "lucide:flame"],
+  [12, "Fade", "lucide:waves"],
+  [45, "Fire flicker", "lucide:flame-kindling"],
+  [100, "Heartbeat", "lucide:heart-pulse"],
+  [130, "Juggles", "lucide:audio-lines"],
 ];
 
 function WhiteEffects({ lamp, change, host }) {
@@ -417,24 +389,21 @@ function WhiteEffects({ lamp, change, host }) {
   }, [host]);
   return (
     <div className="effects" role="group" aria-label="Effects">
-      <h2><Layers /> Effects</h2>
+      <h2><Icon name="lucide:layers" /> Effects</h2>
       <div className="effectOptions">
-        {whiteEffects.map(([id, name, Icon]) => {
+        {whiteEffects.map(([id, name, icon]) => {
           const selected = lamp.fx === id;
           const unavailable = id !== 0 && supported &&
             supported[id]?.replace(/^[^a-z]+/i, "").trim().toLowerCase() !== name.toLowerCase();
           return (
             <Button
               key={id}
-              size="sm"
-              variant="ghost"
-              icon={<Icon size={21} aria-hidden="true" />}
-              aria-pressed={selected}
+              text={name}
+              style={selected ? "selected" : "option"}
+              trailingIcon={icon}
               disabled={unavailable}
-              title={unavailable ? "Unavailable on this firmware" : undefined}
-              onClick={() => change({ on: true, fx: id })}>
-              {name}
-            </Button>
+              onClick={() => change({ on: true, fx: id })}
+            />
           );
         })}
       </div>
@@ -522,18 +491,13 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
       }}
     >
       <header>
-        <Button variant="ghost"
-          aria-label="Back to devices"
-          onClick={() => history.back()}
-          icon={<ArrowLeft />}
-        />
+        <IconButton label="Back to devices" icon="lucide:arrow-left" onClick={() => history.back()} />
         <strong>LAMP_NU31</strong>
         <span className="status" role="status">
-          <Wifi size={16} />
+          <Icon name="lucide:wifi" size={16} />
           {status}
         </span>
-        <Button variant="ghost" size="sm" aria-label="Device settings"
-          aria-haspopup="dialog" onClick={onSettings} icon={<Settings2 size={21} />} />
+        <IconButton label="Device settings" icon="lucide:settings-2" opensDialog onClick={onSettings} />
       </header>
       <section>
         <div className="stage">
@@ -551,7 +515,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
             <PowerButton on={on} onToggle={() => change({ on: !on })} />
           </div>
           <div className="row">
-            <Sun />
+            <Icon name="lucide:sun" />
             Brightness<output>{Math.round(bri / 2.55)}%</output>
           </div>
           <input
@@ -566,7 +530,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
           {tunable && (
             <>
               <div className="row">
-                <Sun />
+                <Icon name="lucide:sun" />
                 Temperature
                 {kelvin && <output>{cct} K</output>}
               </div>
@@ -596,10 +560,10 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
           {rgb && (
             <>
               <div className="row">
-                <Palette />
+                <Icon name="lucide:palette" />
                 Color
                 <label title="Custom color">
-                  <Plus size={16} />
+                  <Icon name="lucide:plus" size={16} />
                   Custom
                   <input
                     aria-label="Custom color"
@@ -614,7 +578,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
               <div className="colors">
                 {colors.map((c, i) =>
                   i === 0 && !hasWhite ? null : (
-                    <Button variant="ghost"
+                    <button type="button"
                       key={c}
                       title={i ? c : "Warm white"}
                       aria-label={
@@ -633,8 +597,8 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
                       style={{ background: c }}
                       onClick={() => change({ color: c, white: !i, on: true })}
                     >
-                      {color === c && <Check size={17} />}
-                    </Button>
+                      {color === c && <Icon name="lucide:check" size={17} />}
+                    </button>
                   ),
                 )}
               </div>
@@ -648,11 +612,11 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
       {rgb && (
         <>
           <h2>
-            <Layers /> Scenes
+            <Icon name="lucide:layers" /> Scenes
           </h2>
           <footer>
             {scenes.map(([name, c, b], i) => (
-              <Button variant="ghost"
+              <button type="button"
                 key={name}
                 aria-pressed={on && color === c && bri === Math.round(b * 2.55)}
                 onClick={() =>
@@ -666,7 +630,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
               >
                 <Landscape i={i} />
                 <span>{name}</span>
-              </Button>
+              </button>
             ))}
           </footer>
         </>
