@@ -242,7 +242,7 @@ function App() {
       <header>
         <strong>
           <img src="192.png" alt="" />
-          SVITLONU31
+          LAMP_NU31
         </strong>
       </header>
       <h1>WLED devices</h1>
@@ -281,7 +281,7 @@ function App() {
           Enter IP manually
         </button>
       </details>
-      <small className="appVersion">SVITLONU31 v{__APP_VERSION__}</small>
+      <small className="appVersion">LAMP_NU31 v{__APP_VERSION__}</small>
       <dialog ref={dialog} onClose={() => edit(null)}>
         {editing && (
           <form
@@ -445,7 +445,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
         >
           <ArrowLeft />
         </button>
-        <strong>SVITLONU31</strong>
+        <strong>LAMP_NU31</strong>
         <button className="status" onClick={sync}>
           <Wifi size={16} />
           {status}

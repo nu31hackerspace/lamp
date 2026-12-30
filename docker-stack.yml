@@ -1,7 +1,7 @@
 version: "3.8"
 services:
   app:
-    image: ghcr.io/nu31hackerspace/svitlonu31:${GIT_COMMIT_SHA}
+    image: ghcr.io/nu31hackerspace/lamp:${GIT_COMMIT_SHA}
     networks:
       - infra_reverse-proxy
     deploy:

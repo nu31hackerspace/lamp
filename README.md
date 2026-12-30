@@ -1,4 +1,4 @@
-# SVITLONU31
+# LAMP_NU31
 
 Run npm install on a fresh checkout, then npm run dev. Open http://127.0.0.1:4173 on this computer. The server uses only Node built-ins, so npm start also works directly with a prebuilt dist folder. Run npm test to rebuild and check the WLED and service worker logic.
 
@@ -12,9 +12,9 @@ For phone testing on trusted Wi-Fi, run npm run lan and open the printed URL on 
 
 ## Production
 
-GitHub Actions builds and tests the PWA in Docker. Pushes to main publish a commit-tagged image to GHCR and deploy the svitlonu31 stack. Deployment uses organization Actions variables HOST and USERNAME and the repository secret SVITLO_DEPLOY_KEY for the Swarm manager. Restrict its public key with the authorized_keys options `restrict,command="/bin/bash $HOME/.svitlonu31/deploy-stack.sh"`. Install .github/deploy-stack.sh and docker-stack.yml in ~/.svitlonu31 on the manager and refresh these copies when changing the deployment configuration. SSH verifies the manager against .github/swarm_known_hosts. The runner forwards its temporary GHCR credentials for deployment. For later rescheduling on uncached nodes, provide persistent package read access or rerun the workflow.
+GitHub Actions builds and tests the PWA in Docker. Pushes to main publish a commit-tagged image to GHCR and deploy the lamp stack. Deployment uses organization Actions variables HOST and USERNAME and the repository secret LAMP_DEPLOY_KEY for the Swarm manager. Restrict its public key with the authorized_keys options `restrict,command="/bin/bash $HOME/.lamp/deploy-stack.sh"`. Install .github/deploy-stack.sh and docker-stack.yml in ~/.lamp on the manager and refresh these copies when changing the deployment configuration. SSH verifies the manager against .github/swarm_known_hosts. The runner forwards its temporary GHCR credentials for deployment. For later rescheduling on uncached nodes, provide persistent package read access or rerun the workflow.
 
-Caddy in nu31hackerspace/infra routes svitlo.nu31.space to svitlonu31_app:8080 over infra_reverse-proxy. Cloudflare provides DNS and HTTPS. Only static files are served. WLED requests go from the browser directly to the local network.
+Caddy in nu31hackerspace/infra routes lamp.nu31.space to lamp_app:8080 over infra_reverse-proxy. Cloudflare provides DNS and HTTPS. Only static files are served. WLED requests go from the browser directly to the local network.
 
 ## First setup after flashing
 

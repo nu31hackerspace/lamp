@@ -105,7 +105,7 @@ assert.deepEqual(
   edited,
 );
 const manifest = JSON.parse(readFileSync("dist/manifest.webmanifest"));
-assert.equal(manifest.name, "SVITLONU31");
+assert.equal(manifest.name, "LAMP_NU31");
 assert.equal(manifest.short_name, manifest.name);
 console.log("Device migration, add, edit, validation and naming checks passed");
 import { capabilityName } from "./wled.js";

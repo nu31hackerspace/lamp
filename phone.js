@@ -13,8 +13,8 @@ export function credentials(host) {
     stdio: "inherit",
   });
   const root = join(dir, "rootCA.pem");
-  copyFileSync(root, "Luma-CA.crt");
-  console.log("Phone certificate: Luma-CA.crt");
+  copyFileSync(root, "Lamp-CA.crt");
+  console.log("Phone certificate: Lamp-CA.crt");
   console.log(
     "SHA-256:",
     new X509Certificate(readFileSync(root)).fingerprint256,

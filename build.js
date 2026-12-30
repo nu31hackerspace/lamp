@@ -9,7 +9,7 @@ await build({
   minify: true,
   outfile: "dist/app.js",
 });
-const version = "luma-" + release + "-" + Date.now();
+const version = "lamp-" + release + "-" + Date.now();
 writeFileSync(
   "dist/sw.js",
   `
@@ -17,7 +17,7 @@ const version='${version}'
 const files=${JSON.stringify(["./", ...readdirSync("public"), "app.js", "app.css"])}
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting()))
 self.onmessage=e=>{if(e.data==="version")e.ports[0].postMessage(version)}
-self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('luma-')&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
+self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('lamp-')||k.startsWith('luma-'))&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{
  if(e.request.method==='GET' && files.some(f=>new URL(f,self.registration.scope).href===e.request.url))
  e.respondWith(caches.open(version).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)))
@@ -27,11 +27,11 @@ self.onfetch=e=>{
 // This page stays outside the offline cache so an older worker cannot serve it.
 writeFileSync("dist/update.html", `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SVITLONU31 update</title>
+<title>LAMP_NU31 update</title>
 <style>body{background:#111015;color:white;font:18px system-ui;padding:10vh 6vw}a{color:#d1bcff}</style>
-<h1>SVITLONU31</h1>
+<h1>LAMP_NU31</h1>
 <p id="status">Updating… Keep USB connected.</p>
-<a hidden href="./">Open SVITLONU31</a>
+<a hidden href="./">Open LAMP_NU31</a>
 <script>
 const statusText = document.querySelector("#status");
 const sw = navigator.serviceWorker;
@@ -46,7 +46,7 @@ function verify() {
   channel.port1.onmessage = event => {
     if (event.data !== "${version}" || worker !== sw.controller) return;
     finished = true;
-    statusText.textContent = "Update complete. SVITLONU31 v${release} is ready. Close any older lamp windows before reopening.";
+    statusText.textContent = "Update complete. LAMP_NU31 v${release} is ready. Close any older lamp windows before reopening.";
     document.querySelector("a").hidden = false;
   };
   worker.postMessage("version", [channel.port2]);
