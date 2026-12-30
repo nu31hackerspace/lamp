@@ -1,12 +1,13 @@
 import React from "react";
 import { Power } from "lucide-react";
 
-export function PowerButton({ on, onToggle }) {
+export function PowerButton({ on, onToggle, label = "Power", disabled = false }) {
   return (
     <button
       type="button"
       className="power"
-      aria-label="Power"
+      aria-label={label}
+      disabled={disabled}
       aria-pressed={on}
       onClick={onToggle}
     >

@@ -118,30 +118,46 @@ function Landscape({ i }) {
 function DeviceRow({ device, open, remember }) {
   const type = capabilityName(device.lc);
   const [status, setStatus] = useState("Checking…");
-  useEffect(() => {
-    let active = true;
-    async function check() {
-      try {
-        const state = await request(device.host, {}, colors[0]);
-        if (active) remember(device.host, state.lc);
-        if (active) setStatus(state.on ? "On" : "Off");
-      } catch {
-        if (active) setStatus("Offline");
+  const [pending, setPending] = useState(false);
+  const revision = useRef(0);
+  const writing = useRef(false);
+  const on = status === "On";
+
+  async function sync(patch = {}) {
+    if (writing.current) return;
+    const id = ++revision.current;
+    if ("on" in patch) {
+      writing.current = true;
+      setPending(true);
+    }
+    try {
+      const state = await request(device.host, patch, colors[0], device.lc);
+      if (id !== revision.current) return;
+      remember(device.host, state.lc);
+      setStatus(state.on ? "On" : "Off");
+    } catch {
+      if (id === revision.current) setStatus("Offline");
+    } finally {
+      if (id === revision.current && writing.current) {
+        writing.current = false;
+        setPending(false);
       }
     }
-    check();
+  }
+  useEffect(() => {
+    sync();
     const timer = setInterval(() => {
-      if (!document.hidden) check();
+      if (!document.hidden) sync();
     }, 15000);
     return () => {
-      active = false;
+      revision.current++;
       clearInterval(timer);
     };
   }, [device.host]);
   return (
     <li>
       <Button variant="ghost" className="device" onClick={() => open(device)}>
-        <i className={status === "On" ? "lit" : ""}>
+        <i className={on ? "lit" : ""}>
           <Lightbulb />
         </i>
         <div>
@@ -149,8 +165,14 @@ function DeviceRow({ device, open, remember }) {
           <small>{device.host.replace(/^http:\/\//, "")}</small>
           <small>{type}</small>
         </div>
-        <small>{status}</small>
+        <small>{pending ? "Updating…" : status}</small>
       </Button>
+      <PowerButton
+        label={`Power for ${device.name}`}
+        on={on}
+        disabled={pending || (!on && status !== "Off")}
+        onToggle={() => sync({ on: !on })}
+      />
     </li>
   );
 }

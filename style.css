@@ -200,13 +200,14 @@ h1 {
   color: #211332;
 }
 @media (hover: hover) and (pointer: fine) {
-  .power:hover {
+  .power:enabled:hover {
     background: #51495f;
   }
-  .power[aria-pressed="true"]:hover {
+  .power[aria-pressed="true"]:enabled:hover {
     background: #dfccff;
   }
 }
+.power:disabled { opacity: .5; cursor: default; }
 .power:focus-visible {
   outline: 2px solid #dfccff;
   outline-offset: 4px;
@@ -397,6 +398,11 @@ form input {
 .devices li {
   padding: 0 16px;
 }
+.devices .power {
+  width: 46px;
+  height: 46px;
+}
+.devices .power svg { width: 21px; }
 .device {
   flex: 1;
   min-width: 0;
