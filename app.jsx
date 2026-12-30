@@ -446,10 +446,10 @@ function Controller({ host, name, lc: cachedLc, remember }) {
           <ArrowLeft />
         </button>
         <strong>LAMP_NU31</strong>
-        <button className="status" onClick={sync}>
+        <span className="status" role="status">
           <Wifi size={16} />
           {status}
-        </button>
+        </span>
       </header>
       <section>
         <div className="stage">
