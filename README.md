@@ -12,7 +12,7 @@ For phone testing on trusted Wi-Fi, run npm run lan and open the printed URL on 
 
 ## Production
 
-GitHub Actions builds and tests the PWA in Docker. Pushes to main publish a commit-tagged image to GHCR and deploy the svitlonu31 stack. Configure Actions variables HOST and USERNAME and secret ROOT_SSH_PRIVATE_KEY for the Swarm manager. SSH verifies the manager against .github/swarm_known_hosts. The runner forwards its temporary GHCR credentials for deployment. For later rescheduling on uncached nodes, provide persistent package read access or rerun the workflow.
+GitHub Actions builds and tests the PWA in Docker. Pushes to main publish a commit-tagged image to GHCR and deploy the svitlonu31 stack. Configure Actions variables HOST and USERNAME and secret SVITLO_DEPLOY_KEY for the Swarm manager. Restrict its public key with the authorized_keys options `restrict,command="/bin/bash $HOME/.svitlonu31/deploy-stack.sh"`. Install .github/deploy-stack.sh and docker-stack.yml in ~/.svitlonu31 on the manager and refresh these copies when changing the deployment configuration. SSH verifies the manager against .github/swarm_known_hosts. The runner forwards its temporary GHCR credentials for deployment. For later rescheduling on uncached nodes, provide persistent package read access or rerun the workflow.
 
 Caddy in nu31hackerspace/infra routes svitlo.nu31.space to svitlonu31_app:8080 over infra_reverse-proxy. Cloudflare provides DNS and HTTPS. Only static files are served. WLED requests go from the browser directly to the local network.
 
