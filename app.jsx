@@ -1,7 +1,7 @@
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
 import { loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
-import { encode, request, capabilityName } from "./wled.js";
+import { encode, request, singleWhiteOutput, capabilityName } from "./wled.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -15,6 +15,11 @@ import {
   Wifi,
   X,
   Layers,
+  Flame,
+  FlameKindling,
+  Waves,
+  HeartPulse,
+  AudioLines,
   Plus,
 } from "lucide-react";
 import "./style.css";
@@ -359,6 +364,52 @@ function App() {
   );
 }
 
+const whiteEffects = [
+  [0, "Solid color", Sun],
+  [88, "Candle", Flame],
+  [12, "Fade", Waves],
+  [45, "Fire flicker", FlameKindling],
+  [100, "Heartbeat", HeartPulse],
+  [130, "Juggles", AudioLines],
+];
+
+function WhiteEffects({ lamp, change, host }) {
+  const [supported, setSupported] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(host + "/json/eff", {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+      cache: "no-store",
+    }).then(r => r.ok ? r.json() : null).then(names => {
+      if (Array.isArray(names)) setSupported(names);
+    }).catch(() => {
+      // Older firmware can still use the standard WLED effect IDs.
+    });
+    return () => controller.abort();
+  }, [host]);
+  return (
+    <div className="effects" role="group" aria-label="Effects">
+      <h2><Layers /> Effects</h2>
+      <div className="effectOptions">
+        {whiteEffects.map(([id, name, Icon]) => {
+          const selected = lamp.fx === id;
+          const unavailable = id !== 0 && supported &&
+            supported[id]?.replace(/^[^a-z]+/i, "").trim().toLowerCase() !== name.toLowerCase();
+          return (
+            <button key={id} aria-pressed={selected} disabled={unavailable}
+              title={unavailable ? "Unavailable on this firmware" : undefined}
+              onClick={() => change({ on: true, fx: id })}>
+              <Icon size={21} aria-hidden="true" />
+              {name}
+              {selected && <Check size={16} aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Controller({ host, name, lc: cachedLc, remember }) {
   const [lamp, set] = useState({ ...initial, lc: cachedLc }),
     [status, report] = useState("Connecting");
@@ -379,7 +430,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
       : rgb
         ? color
         : "#fff1da";
-  const lastLc = useRef(cachedLc);
+  const lastLc = useRef(cachedLc), lastCount = useRef();
   async function sync() {
     if (busy.current) return;
     const id = generation.current;
@@ -387,9 +438,10 @@ function Controller({ host, name, lc: cachedLc, remember }) {
     const patch = pending.current;
     pending.current = {};
     try {
-      const current = await request(host, patch, colors[0], lastLc.current);
+      const current = await request(host, patch, colors[0], lastLc.current, lastCount.current);
       if (id !== generation.current) return;
       lastLc.current = current.lc;
+      lastCount.current = current.count;
       remember(host, current.lc);
       if (!Object.keys(pending.current).length) set(current);
       report("Connected");
@@ -565,6 +617,9 @@ function Controller({ host, name, lc: cachedLc, remember }) {
           )}
         </article>
       </section>
+      {singleWhiteOutput(lamp) && (
+        <WhiteEffects lamp={lamp} change={change} host={host} />
+      )}
       {rgb && (
         <>
           <h2>

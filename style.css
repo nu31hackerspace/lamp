@@ -514,3 +514,29 @@ input.temperature[type="range"] {
 }
 .setup summary, .setup a { color: #d1bcff; }
 .setup p { margin: 0 0 14px; text-align: left; }
+
+.effectOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.effectOptions button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 18px;
+  background: #201f26;
+  border: 1px solid #38363f;
+  border-radius: 16px;
+  font-weight: 600;
+}
+.effectOptions svg { color: #cdb1ff; }
+.effectOptions svg:last-child:not(:first-child) { margin-left: auto; }
+.effectOptions button[aria-pressed="true"] {
+  background: #392c4c;
+  border-color: #cdb1ff;
+}
+.effectOptions button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 680px) {
+  .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .effectOptions button { gap: 7px; padding: 14px 10px; font-size: 14px; }
+}

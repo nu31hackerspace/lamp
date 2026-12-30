@@ -1,5 +1,5 @@
 export function encode(update) {
-  const { color, white, cct, ...patch } = update;
+  const { color, white, cct, fx, ...patch } = update;
   if (color)
     patch.seg = [
       {
@@ -18,13 +18,16 @@ export function encode(update) {
         ],
       },
     ];
+  if (fx !== undefined) {
+    patch.seg = [{ id: 0, fx, pal: 0, col: [[0, 0, 0, 255], [0, 0, 0, 0]] }];
+  }
   if (cct !== undefined) {
     if (!patch.seg) patch.seg = [{ id: 0 }];
     patch.seg[0].cct = cct;
   }
   return patch;
 }
-export async function request(host, patch, warm, previous) {
+export async function request(host, patch, warm, previous, previousCount) {
   const writing = Object.keys(patch).length > 0;
   const r = await fetch(host + (writing ? "/json/state" : "/json/si"), {
     cache: "no-store",
@@ -50,6 +53,9 @@ export async function request(host, patch, warm, previous) {
     previous;
   return {
     lc,
+    count: leds?.count ?? previousCount,
+    segments: s.seg.length,
+    fx: seg.fx ?? 0,
     cct: seg.cct ?? 127,
     on: s.on,
     bri: s.bri,
@@ -76,4 +82,8 @@ export function capabilityName(lc) {
     "Tunable white",
     "RGBW + CCT",
   ][lc & 7];
+}
+
+export function singleWhiteOutput({ count, segments, lc }) {
+  return count === 1 && segments === 1 && !(lc & 1) && !!(lc & 4);
 }

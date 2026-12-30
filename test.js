@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { encode, request } from "./wled.js";
+import { encode, request, singleWhiteOutput } from "./wled.js";
 const host = "http://wled.local";
 const calls = [];
 global.fetch = async (url, opts) => {
@@ -15,6 +15,9 @@ global.fetch = async (url, opts) => {
 };
 assert.deepEqual(await request(host, {}), {
   lc: undefined,
+  count: undefined,
+  segments: 1,
+  fx: 0,
   cct: 127,
   on: true,
   bri: 150,
@@ -201,3 +204,20 @@ page.hidden = false;
 await listeners.visibilitychange();
 assert.equal(reloads, 1);
 console.log("Automatic update retry and activation checks passed");
+
+const single = { count: 1, segments: 1, lc: 6 };
+assert.ok(singleWhiteOutput(single));
+assert.ok(singleWhiteOutput({ ...single, lc: 4 }));
+for (const other of [{count: 2}, {count: undefined}, {segments: 2}, {lc: 7}, {lc: 2}])
+  assert.ok(!singleWhiteOutput({ ...single, ...other }));
+for (const fx of [0, 88, 12, 45, 100, 130]) {
+  const patch = encode({on: true, fx, cct: 63});
+  assert.deepEqual(patch, { on: true, seg: [
+    {id: 0, fx, cct: 63, pal: 0, col: [[0,0,0,255],[0,0,0,0]]}
+  ]});
+  global.fetch = async () => Response.json({on: true, bri: 120, seg: patch.seg});
+  const result = await request(host, patch, "#ffffff", 6, 1);
+  assert.ok(singleWhiteOutput(result));
+  assert.equal(result.fx, fx);
+}
+console.log("Single tunable white effects passed");
