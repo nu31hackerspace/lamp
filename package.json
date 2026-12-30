@@ -12,6 +12,7 @@
     "phone": "node server.js --phone"
   },
   "dependencies": {
+    "class-variance-authority": "0.7.1",
     "lucide-react": "1.42.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"

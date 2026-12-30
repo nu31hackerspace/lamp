@@ -1,3 +1,4 @@
+import { Button } from "./components/ui/button.jsx";
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
 import { loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
@@ -138,7 +139,7 @@ function DeviceRow({ device, open, edit, remember }) {
   }, [device.host]);
   return (
     <li>
-      <button className="device" onClick={() => open(device)}>
+      <Button variant="custom" className="device" onClick={() => open(device)}>
         <i className={status === "On" ? "lit" : ""}>
           <Lightbulb />
         </i>
@@ -148,14 +149,13 @@ function DeviceRow({ device, open, edit, remember }) {
           <small>{type}</small>
         </div>
         <small>{status}</small>
-      </button>
-      <button
+      </Button>
+      <Button variant="custom"
         className="settings"
         aria-label={"Edit " + device.name}
         onClick={() => edit(device)}
-      >
-        <Settings2 size={19} />
-      </button>
+        icon={<Settings2 size={19} />}
+      />
     </li>
   );
 }
@@ -178,10 +178,10 @@ function Scan({ devices, edit }) {
   const results = scan?.results?.filter(d => !devices.some(saved => saved.host === d.host));
   return (
     <>
-      <button className="quick scan" onClick={start}>
+      <Button variant="ghost" className="quick scan" onClick={start}>
         <Wifi size={19} />
         {scan?.busy ? "Cancel scan" : scan ? "Scan again" : "Scan for WLED devices"}
-      </button>
+      </Button>
       <div role="status" className="scanMessage">
         {scan?.busy ? "Looking for lamps on your Wi-Fi…" :
           results?.length ? "Found on your network" :
@@ -191,11 +191,11 @@ function Scan({ devices, edit }) {
       {!!results?.length && <ul>
         {results.map(({ host, name, lc }) => (
           <li key={host}>
-            <button className="device" onClick={() => edit({ suggested: host, name, lc })}>
+            <Button variant="custom" className="device" onClick={() => edit({ suggested: host, name, lc })}>
               <i><Lightbulb /></i>
               <div><b>{name}</b><small>{host.slice(7)} · {capabilityName(lc)}</small></div>
               <Plus size={20} /> Add
-            </button>
+            </Button>
           </li>
         ))}
       </ul>}
@@ -281,10 +281,10 @@ function App() {
       <Scan devices={devices} edit={edit} />
       <details className="advanced">
         <summary>Advanced</summary>
-        <button className="connect add" onClick={() => edit({})}>
+        <Button className="add" onClick={() => edit({})}>
           <Plus size={20} />
           Enter IP manually
-        </button>
+        </Button>
       </details>
       <small className="appVersion">LAMP_NU31 v{__APP_VERSION__}</small>
       <dialog ref={dialog} onClose={() => edit(null)}>
@@ -315,13 +315,11 @@ function App() {
           >
             <div className="row">
               {editing.host ? "Edit device" : "Add device"}
-              <button
-                type="button"
+              <Button variant="ghost" size="sm"
                 aria-label="Close"
                 onClick={() => dialog.current.close()}
-              >
-                <X />
-              </button>
+                icon={<X />}
+              />
             </div>
             <p>Device name</p>
             <input
@@ -342,12 +340,11 @@ function App() {
               required
               onInput={(e) => e.target.setCustomValidity("")}
             />
-            <button className="connect">
+            <Button type="submit">
               {editing.host ? "Save changes" : "Add device"}
-            </button>
+            </Button>
             {editing.host && (
-              <button
-                type="button"
+              <Button variant="ghost"
                 className="remove"
                 onClick={() => {
                   if (confirm("Remove " + editing.name + " from this list?"))
@@ -355,7 +352,7 @@ function App() {
                 }}
               >
                 Remove device
-              </button>
+              </Button>
             )}
           </form>
         )}
@@ -396,13 +393,17 @@ function WhiteEffects({ lamp, change, host }) {
           const unavailable = id !== 0 && supported &&
             supported[id]?.replace(/^[^a-z]+/i, "").trim().toLowerCase() !== name.toLowerCase();
           return (
-            <button key={id} aria-pressed={selected} disabled={unavailable}
+            <Button
+              key={id}
+              variant={selected ? "primary" : "ghost"}
+              icon={<Icon size={21} aria-hidden="true" />}
+              aria-pressed={selected}
+              disabled={unavailable}
               title={unavailable ? "Unavailable on this firmware" : undefined}
               onClick={() => change({ on: true, fx: id })}>
-              <Icon size={21} aria-hidden="true" />
               {name}
               {selected && <Check size={16} aria-hidden="true" />}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -490,13 +491,12 @@ function Controller({ host, name, lc: cachedLc, remember }) {
       }}
     >
       <header>
-        <button
+        <Button variant="custom"
           className="settings"
           aria-label="Back to devices"
           onClick={() => history.back()}
-        >
-          <ArrowLeft />
-        </button>
+          icon={<ArrowLeft />}
+        />
         <strong>LAMP_NU31</strong>
         <span className="status" role="status">
           <Wifi size={16} />
@@ -516,14 +516,13 @@ function Controller({ host, name, lc: cachedLc, remember }) {
               <h1>{name}</h1>
               <small className="type">{capabilityName(lc)}</small>
             </div>
-            <button
+            <Button variant="custom"
               aria-label="Power"
               aria-pressed={on}
               className="power"
               onClick={() => change({ on: !on })}
-            >
-              <Power size={26} />
-            </button>
+              icon={<Power size={26} />}
+            />
           </div>
           <div className="row">
             <Sun />
@@ -589,7 +588,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
               <div className="colors">
                 {colors.map((c, i) =>
                   i === 0 && !hasWhite ? null : (
-                    <button
+                    <Button variant="custom"
                       key={c}
                       title={i ? c : "Warm white"}
                       aria-label={
@@ -609,7 +608,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
                       onClick={() => change({ color: c, white: !i, on: true })}
                     >
                       {color === c && <Check size={17} />}
-                    </button>
+                    </Button>
                   ),
                 )}
               </div>
@@ -627,7 +626,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
           </h2>
           <footer>
             {scenes.map(([name, c, b], i) => (
-              <button
+              <Button variant="custom"
                 key={name}
                 aria-pressed={on && color === c && bri === Math.round(b * 2.55)}
                 onClick={() =>
@@ -641,7 +640,7 @@ function Controller({ host, name, lc: cachedLc, remember }) {
               >
                 <Landscape i={i} />
                 <span>{name}</span>
-              </button>
+              </Button>
             ))}
           </footer>
         </>
