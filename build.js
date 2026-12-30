@@ -30,14 +30,14 @@ writeFileSync("dist/update.html", `<!doctype html>
 <title>LAMP_NU31 update</title>
 <style>body{background:#111015;color:white;font:18px system-ui;padding:10vh 6vw}a{color:#d1bcff}</style>
 <h1>LAMP_NU31</h1>
-<p id="status">Updating… Keep USB connected.</p>
+<p id="status">Updating…</p>
 <a hidden href="./">Open LAMP_NU31</a>
 <script>
 const statusText = document.querySelector("#status");
 const sw = navigator.serviceWorker;
 let finished = false;
 function failed() {
-  if (!finished) statusText.textContent = "Update unconfirmed. Keep USB connected and reload this page.";
+  if (!finished) statusText.textContent = "Update unconfirmed. Check your connection and reload this page.";
 }
 function verify() {
   const worker = sw.controller;

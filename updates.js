@@ -14,7 +14,7 @@ export function watchUpdates(worker, page, win, apply) {
       const registration = await worker.register("./sw.js", { updateViaCache: "none" });
       if (registration.active) await registration.update();
     } catch {
-      // Offline or USB disconnected. Retry on the next check.
+      // Update server unavailable. Retry on the next check.
     } finally {
       pending = false;
     }

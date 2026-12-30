@@ -4,7 +4,7 @@ Run npm install on a fresh checkout, then npm run dev. Open http://127.0.0.1:417
 
 Choose **Scan for WLED devices** to check saved lamps, wled.local and their reported neighbors. Select **Add** on a result or use **Advanced → Enter IP manually** to enter an IP address or hostname. Then select the saved lamp. Allow local network access if prompted. Power and brightness apply globally. Swatches and scenes select a solid color on segment 0. The first swatch uses the dedicated white channel. Scenes are local shortcuts and do not overwrite WLED presets.
 
-For phone installation serve dist on a trusted HTTPS origin and open it once before going offline. Install from the browser menu or Add to Home Screen. The service worker caches only the app. The phone must still reach WLED over Wi-Fi. If the browser blocks HTTP access from HTTPS, use a trusted local HTTPS reverse proxy for WLED and enter its HTTPS origin. Keep the lamp private to your LAN.
+On your phone, open [LAMP_NU31](https://lamp.nu31.space/) once before going offline. Install from the browser menu or Add to Home Screen. The service worker caches only the app. The phone must still reach WLED over Wi-Fi. If the browser blocks HTTP access from HTTPS, use a trusted local HTTPS reverse proxy for WLED and enter its HTTPS origin. Keep the lamp private to your LAN.
 
 API reference https://kno.wled.ge/interfaces/json-api/
 

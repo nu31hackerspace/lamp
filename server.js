@@ -2,11 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 
-import https from "node:https";
-import { credentials } from "./phone.js";
-
-const phone = process.argv.includes("--phone");
-const lan = phone || process.argv.includes("--lan");
+const lan = process.argv.includes("--lan");
 const host = lan
   ? Object.values(networkInterfaces())
       .flat()
@@ -40,10 +36,7 @@ const serve = async (req, res) => {
     res.writeHead(404).end();
   }
 };
-const server = phone
-  ? https.createServer(credentials(host), serve)
-  : http.createServer(serve);
-const port = phone ? 8443 : 4173;
-server.listen(port, host, () =>
-  console.log(`${phone ? "https" : "http"}://${host}:${port}`),
+const port = 4173;
+http.createServer(serve).listen(port, host, () =>
+  console.log(`http://${host}:${port}`),
 );
