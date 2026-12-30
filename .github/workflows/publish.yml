@@ -1,0 +1,71 @@
+name: Build and deploy SVITLONU31
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/nu31hackerspace/svitlonu31
+  GIT_COMMIT_SHA: ${{ github.sha }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker stack config -c docker-stack.yml
+      - name: Build and test
+        run: docker build -t "$IMAGE:$GIT_COMMIT_SHA" .
+      - name: Check the production server
+        run: |
+          docker run -d --name app -p 127.0.0.1:8080:8080 "$IMAGE:$GIT_COMMIT_SHA"
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/ | grep SVITLONU31
+          curl -fsS http://127.0.0.1:8080/sw.js -o /dev/null
+      - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE:$GIT_COMMIT_SHA"
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: svitlonu31-production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy Docker stack
+        env:
+          HOST: ${{ vars.HOST }}
+          USERNAME: ${{ vars.USERNAME }}
+          SSH_KEY: ${{ secrets.ROOT_SSH_PRIVATE_KEY }}
+        run: |
+          : "${HOST:?Missing HOST}" "${USERNAME:?Missing USERNAME}" "${SSH_KEY:?Missing ROOT_SSH_PRIVATE_KEY}"
+          install -d -m 700 ~/.ssh
+          cp .github/swarm_known_hosts ~/.ssh/known_hosts
+          umask 077
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          trap 'rm -f ~/.ssh/id_deploy' EXIT
+          printf 'Host swarm\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  HostKeyAlias swarm\n  StrictHostKeyChecking yes\n' "$HOST" "$USERNAME" > ~/.ssh/config
+          export DOCKER_HOST=ssh://swarm
+          docker stack deploy --with-registry-auth --detach=false -c docker-stack.yml svitlonu31
+          test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' svitlonu31_app | cut -d@ -f1)" = "$IMAGE:$GIT_COMMIT_SHA"

@@ -1,0 +1,15 @@
+version: "3.8"
+services:
+  app:
+    image: ghcr.io/nu31hackerspace/svitlonu31:${GIT_COMMIT_SHA}
+    networks:
+      - infra_reverse-proxy
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+        failure_action: rollback
+        monitor: 60s
+networks:
+  infra_reverse-proxy:
+    external: true

@@ -1,0 +1,79 @@
+export function encode(update) {
+  const { color, white, cct, ...patch } = update;
+  if (color)
+    patch.seg = [
+      {
+        id: 0,
+        fx: 0,
+        col: [
+          white
+            ? [0, 0, 0, 255]
+            : [
+                ...color
+                  .slice(1)
+                  .match(/../g)
+                  .map((x) => parseInt(x, 16)),
+                0,
+              ],
+        ],
+      },
+    ];
+  if (cct !== undefined) {
+    if (!patch.seg) patch.seg = [{ id: 0 }];
+    patch.seg[0].cct = cct;
+  }
+  return patch;
+}
+export async function request(host, patch, warm, previous) {
+  const writing = Object.keys(patch).length > 0;
+  const r = await fetch(host + (writing ? "/json/state" : "/json/si"), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+    ...(writing
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...patch, v: true }),
+        }
+      : {}),
+  });
+  if (!r.ok) throw Error();
+  const data = await r.json();
+  const s = data.state ?? data;
+  const seg = s.seg.find((x) => x.id === 0);
+  const rgb = seg.col[0];
+  const leds = data.info?.leds;
+  const lc =
+    seg.lc ??
+    leds?.seglc?.[0] ??
+    (s.seg.length === 1 ? leds?.lc : undefined) ??
+    previous;
+  return {
+    lc,
+    cct: seg.cct ?? 127,
+    on: s.on,
+    bri: s.bri,
+    white: !!rgb[3],
+    color: rgb[3]
+      ? warm
+      : "#" +
+        rgb
+          .slice(0, 3)
+          .map((x) => x.toString(16).padStart(2, "0"))
+          .join(""),
+  };
+}
+
+export function capabilityName(lc) {
+  if (!Number.isInteger(lc)) return "Capabilities unknown";
+  return [
+    "Brightness only",
+    "RGB",
+    "White",
+    "RGBW",
+    "Tunable white",
+    "RGB + CCT",
+    "Tunable white",
+    "RGBW + CCT",
+  ][lc & 7];
+}

@@ -1,0 +1,12 @@
+{
+  "name": "SVITLONU31",
+  "short_name": "SVITLONU31",
+  "display": "standalone",
+  "start_url": "./",
+  "background_color": "#111015",
+  "theme_color": "#111015",
+  "icons": [
+    { "src": "192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

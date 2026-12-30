@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { encode, request } from "./wled.js";
+const host = "http://wled.local";
+const calls = [];
+global.fetch = async (url, opts) => {
+  assert.equal(url, host + (opts.method ? "/json/state" : "/json/si"));
+  calls.push(opts);
+  return Response.json({
+    on: true,
+    bri: 150,
+    seg: [{ id: 0, col: [[17, 34, 51, 0]] }],
+  });
+};
+assert.deepEqual(await request(host, {}), {
+  lc: undefined,
+  cct: 127,
+  on: true,
+  bri: 150,
+  white: false,
+  color: "#112233",
+});
+assert.equal(calls[0].body, undefined);
+await request(host, encode({ on: true, color: "#112233", bri: 150 }));
+assert.equal(calls[1].method, "POST");
+assert.deepEqual(JSON.parse(calls[1].body), {
+  on: true,
+  bri: 150,
+  v: true,
+  seg: [{ id: 0, fx: 0, col: [[17, 34, 51, 0]] }],
+});
+assert.deepEqual(encode({ color: "#ffcf89", white: true }).seg[0].col, [
+  [0, 0, 0, 255],
+]);
+assert.deepEqual(encode({ on: false }), { on: false });
+const scope = "https://example.org/app/";
+const self = { registration: { scope } },
+  assets = new Map();
+const cache = {
+  addAll(files) {
+    for (const f of files)
+      assets.set(
+        new URL(f, scope).href,
+        readFileSync("dist/" + (f === "./" ? "index.html" : f)),
+      );
+  },
+  match(req) {
+    return assets.get(req.url);
+  },
+};
+vm.runInNewContext(readFileSync("dist/sw.js", "utf8"), {
+  self,
+  URL,
+  caches: { open: async () => cache },
+});
+let activated = false;
+self.skipWaiting = () => { activated = true; };
+let task;
+self.oninstall({
+  waitUntil(p) {
+    task = p;
+  },
+});
+await task;
+assert.ok(activated);
+self.onmessage({data:"version", ports:[{postMessage: version => assert.ok(readFileSync("dist/update.html","utf8").includes(version))}]});
+for (const file of [
+  "./",
+  "app.js",
+  "app.css",
+  "manifest.webmanifest",
+  "192.png",
+  "512.png",
+]) {
+  task = null;
+  self.onfetch({
+    request: new Request(scope + file),
+    respondWith(p) {
+      task = p;
+    },
+  });
+  assert.ok((await task).length);
+}
+self.onfetch({
+  request: new Request(host + "/json/si"),
+  respondWith() {
+    assert.fail();
+  },
+});
+console.log("Mock WLED and offline cache checks passed");
+import { loadDevices, saveDevice } from "./devices.js";
+assert.deepEqual(loadDevices({}), []);
+const old = loadDevices({ host });
+assert.deepEqual(old, [{ name: "My lamp", host }]);
+const list = saveDevice(old, null, "Desk", "192.168.1.3");
+assert.equal(list[1].host, "http://192.168.1.3");
+assert.throws(() => saveDevice(list, null, "Duplicate", "WLED.local/"));
+assert.throws(() => saveDevice(list, null, "Invalid", "ftp://lamp"));
+const edited = saveDevice(list, host, "Bedroom", "bed.local");
+assert.equal(edited[0].name, "Bedroom");
+assert.equal(edited[0].host, "http://bed.local");
+assert.deepEqual(
+  loadDevices({ devices: JSON.stringify(edited), host }),
+  edited,
+);
+const manifest = JSON.parse(readFileSync("dist/manifest.webmanifest"));
+assert.equal(manifest.name, "SVITLONU31");
+assert.equal(manifest.short_name, manifest.name);
+console.log("Device migration, add, edit, validation and naming checks passed");
+import { capabilityName } from "./wled.js";
+for (const [lc, label] of [
+  [1, "RGB"],
+  [2, "White"],
+  [3, "RGBW"],
+  [6, "Tunable white"],
+  [7, "RGBW + CCT"],
+]) {
+  for (const modern of [true, false]) {
+    const seg = { id: 0, col: [[0, 0, 0, 255]], cct: 84 };
+    if (modern) seg.lc = lc;
+    global.fetch = async () =>
+      Response.json({
+        state: { on: true, bri: 100, seg: [seg] },
+        info: { leds: { lc: 7, seglc: [modern ? 7 : lc] } },
+      });
+    const result = await request(host, {}, "#ffcf89");
+    assert.equal(capabilityName(result.lc), label);
+    assert.equal(result.cct, 84);
+  }
+}
+assert.deepEqual(encode({ on: true, cct: 0 }), {
+  on: true,
+  seg: [{ id: 0, cct: 0 }],
+});
+assert.equal(encode({ cct: 4300 }).seg[0].cct, 4300);
+console.log("Segment capabilities and white temperature checks passed");
+import { rememberCapabilities } from "./devices.js";
+const ip = "http://192.168.50.50";
+const lamps = saveDevice(old, null, "Strip", ip);
+assert.equal(lamps[1].lc, undefined);
+const refreshed = rememberCapabilities(lamps, ip, 7);
+const restored = loadDevices({ devices: JSON.stringify(refreshed) });
+assert.equal(restored[1].lc, 7);
+assert.equal(restored[0].lc, undefined);
+assert.equal(rememberCapabilities(restored, ip, undefined), restored);
+assert.equal(saveDevice(restored, ip, "New name", ip)[1].lc, 7);
+assert.equal(saveDevice(restored, ip, "New lamp", "other.local")[1].lc, undefined);
+global.fetch = async () => Response.json({seg: [{id: 0, col: [[0,0,0,255]]}]});
+assert.equal((await request(ip, {}, "#ffffff", 6)).lc, 6);
+console.log("Offline capabilities and address change checks passed");
+
+import { discover } from "./discovery.js";
+const requests = [];
+global.fetch = async url => {
+  requests.push(url);
+  if (url.endsWith("/nodes")) return Response.json({ nodes: [
+    {ip: "192.168.50.51"}, {ip: "192.168.50.51"}, {ip: "192.168.50.52"},
+    {ip: "192.168.50.53"}, {ip: "10.1.2.3@example.org"}, {ip: "8.8.8.8"},
+  ]});
+  if (url.includes(".52/")) throw Error("offline");
+  if (url.includes(".53/")) return Response.json({brand: "Other"});
+  const peer = url.includes(".51/");
+  return Response.json({brand: "WLED", ver: "16.0.1", name: "Desk",
+    ip: peer ? "192.168.50.51" : "192.168.50.50", leds: {lc: peer ? 7 : 6}});
+};
+const scan = await discover([{host: ip}], new AbortController().signal);
+assert.deepEqual(scan.results, [{host: "http://192.168.50.51", name: "Desk", lc: 7}]);
+assert.equal(requests.filter(url => url.includes(".51/")).length, 1);
+assert.ok(requests.every(url => /^http:\/\/(wled\.local|192\.168\.50\.5[0-3])\//.test(url)));
+requests.length = 0;
+assert.equal((await discover([], new AbortController().signal)).results.length, 2);
+assert.ok(!requests.includes(ip + "/json/info"));
+requests.length = 0;
+global.fetch = async url => { requests.push(url); throw Error("offline"); };
+assert.deepEqual(await discover([], new AbortController().signal), {reachable:false, results:[]});
+assert.deepEqual(requests, ["http://wled.local/json/info"]);
+console.log("WLED discovery, deduplication and offline checks passed");
+
+import { watchUpdates } from "./updates.js";
+const listeners = {};
+const events = { addEventListener(name, cb) { listeners[name] = cb; } };
+let checks = 0, reloads = 0;
+const worker = {
+  ...events,
+  controller: null,
+  async register() {
+    if (++checks === 1) throw Error("offline");
+    return { active: true, async update() { worker.controller = {}; listeners.controllerchange(); } };
+  },
+};
+const page = { ...events, hidden: false };
+const win = { ...events, setInterval(cb) { listeners.interval = cb; } };
+await watchUpdates(worker, page, win, () => reloads++);
+await listeners.online();
+assert.equal(reloads, 0);
+page.hidden = true;
+await listeners.interval();
+assert.equal(checks, 2);
+page.hidden = false;
+await listeners.visibilitychange();
+assert.equal(reloads, 1);
+console.log("Automatic update retry and activation checks passed");

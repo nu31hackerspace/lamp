@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.phone/
+Luma-CA.crt
+
+.env
+test.json
+.DS_Store
+/deploy/
