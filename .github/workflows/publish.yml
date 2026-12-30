@@ -26,7 +26,8 @@ jobs:
       - name: Check the production server
         run: |
           docker run -d --name app -p 127.0.0.1:8080:8080 "$IMAGE:$GIT_COMMIT_SHA"
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/ | grep SVITLONU31
+          curl --retry 5 --retry-all-errors -fsS http://127.0.0.1:8080/ -o "$RUNNER_TEMP/index.html"
+          grep SVITLONU31 "$RUNNER_TEMP/index.html"
           curl -fsS http://127.0.0.1:8080/sw.js -o /dev/null
       - uses: docker/login-action@v3
         if: github.ref == 'refs/heads/main'
