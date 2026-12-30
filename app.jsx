@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Settings2,
+  ExternalLink,
   ArrowLeft,
   Lightbulb,
   Sun,
@@ -114,7 +115,7 @@ function Landscape({ i }) {
     </svg>
   );
 }
-function DeviceRow({ device, open, edit, remember }) {
+function DeviceRow({ device, open, remember }) {
   const type = capabilityName(device.lc);
   const [status, setStatus] = useState("Checking…");
   useEffect(() => {
@@ -150,11 +151,6 @@ function DeviceRow({ device, open, edit, remember }) {
         </div>
         <small>{status}</small>
       </Button>
-      <Button variant="ghost"
-        aria-label={"Edit " + device.name}
-        onClick={() => edit(device)}
-        icon={<Settings2 size={19} />}
-      />
     </li>
   );
 }
@@ -218,7 +214,10 @@ function App() {
     if (updateReady && !selected && !editing) applyUpdate();
   }, [selected, editing]);
   useEffect(() => {
-    const back = () => select(null);
+    const back = () => {
+      dialog.current?.close();
+      select(null);
+    };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
@@ -240,8 +239,9 @@ function App() {
     update(list);
     dialog.current.close();
   }
-  if (selected) return <Controller {...selected} remember={remember} />;
-  return (
+  const page = selected ? (
+    <Controller key={selected.host} {...selected} remember={remember} onSettings={() => edit(selected)} />
+  ) : (
     <main className="devices">
       <header>
         <strong>
@@ -253,7 +253,7 @@ function App() {
       {devices.length ? (
         <ul>
           {devices.map((d) => (
-            <DeviceRow key={d.host} device={d} remember={remember} open={open} edit={edit} />
+            <DeviceRow key={d.host} device={d} remember={remember} open={open} />
           ))}
         </ul>
       ) : (
@@ -286,7 +286,12 @@ function App() {
         </Button>
       </details>
       <small className="appVersion">LAMP_NU31 v{__APP_VERSION__}</small>
-      <dialog ref={dialog} onClose={() => edit(null)}>
+    </main>
+  );
+  return (
+    <>
+      {page}
+      <dialog aria-label={editing?.host ? "Device settings" : "Add device"} ref={dialog} onClose={() => edit(null)}>
         {editing && (
           <form
             onSubmit={(e) => {
@@ -299,6 +304,7 @@ function App() {
                     nickname.value,
                     device.value,
                 );
+                if (editing.host) select(next[devices.findIndex(d => d.host === editing.host)]);
                 store(editing.suggested
                   ? rememberCapabilities(next, editing.suggested, editing.lc)
                   : next);
@@ -313,7 +319,7 @@ function App() {
             }}
           >
             <div className="row">
-              {editing.host ? "Edit device" : "Add device"}
+              {editing.host ? "Device settings" : "Add device"}
               <Button variant="ghost" size="sm"
                 aria-label="Close"
                 onClick={() => dialog.current.close()}
@@ -343,20 +349,24 @@ function App() {
               {editing.host ? "Save changes" : "Add device"}
             </Button>
             {editing.host && (
-              <Button variant="ghost"
-                className="remove"
-                onClick={() => {
-                  if (confirm("Remove " + editing.name + " from this list?"))
-                    store(devices.filter((d) => d.host !== editing.host));
-                }}
-              >
-                Remove device
-              </Button>
+              <>
+                <a className="wledSettings" href={editing.host + "/settings"}
+                  target="_blank" rel="noopener noreferrer">
+                  Open WLED settings <ExternalLink size={16} aria-hidden="true" />
+                </a>
+                <Button variant="ghost" className="remove" onClick={() => {
+                  if (!confirm("Remove " + editing.name + " from this app?")) return;
+                  store(devices.filter((d) => d.host !== editing.host));
+                  history.back();
+                }}>
+                  Remove device
+                </Button>
+              </>
             )}
           </form>
         )}
       </dialog>
-    </main>
+    </>
   );
 }
 
@@ -410,7 +420,7 @@ function WhiteEffects({ lamp, change, host }) {
   );
 }
 
-function Controller({ host, name, lc: cachedLc, remember }) {
+function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
   const [lamp, set] = useState({ ...initial, lc: cachedLc }),
     [status, report] = useState("Connecting");
   const pending = useRef({}),
@@ -500,6 +510,8 @@ function Controller({ host, name, lc: cachedLc, remember }) {
           <Wifi size={16} />
           {status}
         </span>
+        <Button variant="ghost" size="sm" aria-label="Device settings"
+          aria-haspopup="dialog" onClick={onSettings} icon={<Settings2 size={21} />} />
       </header>
       <section>
         <div className="stage">

@@ -450,10 +450,10 @@ form input {
   margin: auto;
 }
 .add { width: 100%; }
-.devices form p {
+dialog form p {
   margin: 20px 0 0;
 }
-.devices form .btn-primary {
+dialog form .btn-primary {
   margin-top: 22px;
 }
 .remove {
@@ -525,4 +525,18 @@ input.temperature[type="range"] {
 }
 @media (max-width: 680px) {
   .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+
+.wledSettings {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 12px;
+  color: #d1bcff;
+}
+@media (max-width: 480px) {
+  main:not(.devices) header strong { display: none; }
+  main:not(.devices) header .status { margin-inline: auto; }
 }
