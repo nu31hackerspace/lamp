@@ -64,3 +64,9 @@ jobs:
             ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o HostKeyAlias=swarm \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile=.github/swarm_known_hosts \
               "$USERNAME@$HOST" deploy
+      - name: Verify production PWA
+        run: |
+          curl -fsS --retry 5 --retry-all-errors https://svitlo.nu31.space/ -o "$RUNNER_TEMP/live.html"
+          grep -F 'SVITLONU31' "$RUNNER_TEMP/live.html"
+          curl -fsS --retry 5 --retry-all-errors https://svitlo.nu31.space/sw.js -o "$RUNNER_TEMP/live-worker.js"
+          grep -F 'self.oninstall' "$RUNNER_TEMP/live-worker.js"
