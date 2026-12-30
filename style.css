@@ -28,7 +28,7 @@ label {
   align-items: center;
   justify-content: center;
 }
-button:where(:not(.power)):hover,
+button:where(:not(.power, .effectOptions button)):hover,
 label:hover {
   filter: brightness(1.17);
 }
@@ -521,6 +521,9 @@ input.temperature[type="range"] {
   gap: 12px;
 }
 .effectOptions button {
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms;
   justify-content: flex-start;
   gap: 12px;
   padding: 18px;
@@ -535,6 +538,11 @@ input.temperature[type="range"] {
   background: #392c4c;
   border-color: #cdb1ff;
 }
+@media (hover: hover) and (pointer: fine) {
+  .effectOptions button:enabled:hover { background-color: #302d39; }
+  .effectOptions button[aria-pressed="true"]:enabled:hover { background-color: #493960; }
+}
+.effectOptions button:enabled:active { background-color: #514263; }
 .effectOptions button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 680px) {
   .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
