@@ -105,6 +105,7 @@ function DeviceRow({ device, open, remember }) {
   const revision = useRef(0);
   const writing = useRef(false);
   const on = status === "On";
+  const ready = on || status === "Off";
 
   async function sync(patch = {}) {
     if (writing.current) return;
@@ -148,12 +149,12 @@ function DeviceRow({ device, open, remember }) {
           <small>{device.host.replace(/^http:\/\//, "")}</small>
           <small>{type}</small>
         </div>
-        <small>{pending ? "Updating…" : status}</small>
+        {(pending || !ready) && <small>{pending ? "Updating…" : status}</small>}
       </button>
       <PowerButton
         label={`Power for ${device.name}`}
         on={on}
-        disabled={pending || (!on && status !== "Off")}
+        disabled={pending || !ready}
         onToggle={() => sync({ on: !on })}
       />
     </li>
