@@ -269,7 +269,7 @@ input[type="color"] {
   color: #201829;
 }
 .colors button:has(svg),
-footer button[aria-pressed="true"],
+.effectOptions button[aria-pressed="true"],
 label:focus-within {
   outline: 2px solid white;
   outline-offset: 3px;
@@ -278,31 +278,37 @@ h2 {
   font-size: 22px;
   margin: 0 0 21px;
 }
-footer {
+.effectOptions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
-footer button {
+@media (min-width: 960px) {
+  .effectOptions:has(> :nth-child(10)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .effectOptions:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.effectOptions button {
   padding: 0;
   border: 0;
   position: relative;
   overflow: hidden;
   border-radius: 19px;
-  aspect-ratio: 1.85;
+  aspect-ratio: 2;
+  background: #201f26;
 }
-footer svg {
+.effectOptions svg {
   width: 100%;
   height: 100%;
 }
-footer span {
+.effectOptions span {
   position: absolute;
   inset: 0;
   padding: 18px;
   display: flex;
   align-items: end;
   font-weight: 600;
-  background: linear-gradient(transparent 37%, #080416b0);
+  background: linear-gradient(transparent 35%, #080416d9);
+  text-shadow: 0 1px 4px #180f25;
 }
 dialog {
   width: min(400px, 94%);
@@ -356,7 +362,7 @@ form input {
   input[type="range"] {
     margin: 20px 0 24px;
   }
-  footer {
+  .effectOptions {
     grid-template-columns: repeat(2, 1fr);
     gap: 13px;
   }
@@ -522,16 +528,6 @@ input.temperature[type="range"] {
 .setup summary, .setup a { color: #d1bcff; }
 .setup p { margin: 0 0 14px; text-align: left; }
 
-.effectOptions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.effectOptions .btn { min-height: 36px; padding: 0 12px; }
-@media (max-width: 680px) {
-  .effectOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-}
-
 .wledSettings {
   display: flex;
   justify-content: center;
@@ -544,4 +540,14 @@ input.temperature[type="range"] {
 @media (max-width: 480px) {
   main:not(.devices) header strong { display: none; }
   main:not(.devices) header .status { margin-inline: auto; }
+}
+
+.effectOptions button[aria-pressed="true"] { outline-color: #cdb1ff; }
+.effectOptions button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .effectOptions button:hover span { background-color: #ffffff12; }
+}
+@media (max-width: 480px) {
+  .effectOptions span { padding: 10px 12px; font-size: 14px; }
+  .effectOptions button { border-radius: 14px; aspect-ratio: 1.7; }
 }

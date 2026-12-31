@@ -3,18 +3,15 @@ import { Button } from "./components/ui/button.jsx";
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
 import { loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
-import { encode, request, singleWhiteOutput, capabilityName } from "./wled.js";
+import { encode, request, capabilityName } from "./wled.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, IconButton } from "./components/ui/icon.jsx";
 import "./style.css";
 
-const scenes = [
-  ["Sunset", "#ff7747", 70, "#743777", "#ffa35c", "#542443"],
-  ["Ocean", "#37baff", 80, "#10408e", "#68ebed", "#07436b"],
-  ["Forest", "#55dd92", 55, "#105553", "#98dd9e", "#113e38"],
-  ["Moonlight", "#a578ff", 30, "#37206f", "#c38bfd", "#312057"],
-];
+import { availableEffects, effectUpdate, selectedEffect, supportsEffects } from "./effects.js";
+import { EffectArt } from "./components/ui/effect-art.jsx";
+
 const colors = [
   "#ffcf89",
   "#ff655e",
@@ -27,8 +24,7 @@ const colors = [
   "#ff83c8",
 ];
 const initial = { on: true, bri: 191, color: colors[7], white: false };
-function Landscape({ i }) {
-  const [, , , top, bottom, ink] = scenes[i];
+function Landscape({ art, sky: [top, bottom, ink] }) {
   return (
     <svg
       aria-hidden="true"
@@ -36,22 +32,22 @@ function Landscape({ i }) {
       preserveAspectRatio="xMidYMid slice"
     >
       <defs>
-        <linearGradient id={"sky" + i} x2="0" y2="1">
+        <linearGradient id={"sky" + art} x2="0" y2="1">
           <stop stopColor={top} />
           <stop offset=".72" stopColor={bottom} />
         </linearGradient>
       </defs>
-      <rect width="240" height="120" fill={"url(#sky" + i + ")"} />
-      {i !== 2 && (
+      <rect width="240" height="120" fill={"url(#sky" + art + ")"} />
+      {art !== "forest" && (
         <circle
-          cx={i === 3 ? 170 : 145}
-          cy={i === 3 ? 34 : 57}
-          r={i === 3 ? 13 : 21}
-          fill={i === 0 ? "#ffdf98" : "#efffff"}
-          opacity={i === 1 ? 0.48 : 1}
+          cx={art === "moon" ? 170 : 145}
+          cy={art === "moon" ? 34 : 57}
+          r={art === "moon" ? 13 : 21}
+          fill={art === "sunset" ? "#ffdf98" : "#efffff"}
+          opacity={art === "ocean" ? 0.48 : 1}
         />
       )}
-      {i === 3 &&
+      {art === "moon" &&
         Array.from({ length: 38 }, (_, j) => (
           <circle
             key={j}
@@ -70,14 +66,14 @@ function Landscape({ i }) {
         >
           <path
             d={
-              i === 1
+              art === "ocean"
                 ? "M0 52 Q50 35 104 57 T240 43 V130 H0Z"
                 : j === 1
                   ? "M0 66 L53 54 93 63 170 35 193 43 240 19V130H0Z"
                   : "M0 30 L29 43 56 37 110 65 152 70 209 47 240 55 V130 H0Z"
             }
           />
-          {i === 2 &&
+          {art === "forest" &&
             Array.from({ length: 38 }, (_, k) => (
               <path
                 key={k}
@@ -365,18 +361,11 @@ function App() {
   );
 }
 
-const whiteEffects = [
-  [0, "Solid color", "lucide:sun"],
-  [88, "Candle", "lucide:flame"],
-  [12, "Fade", "lucide:waves"],
-  [45, "Fire flicker", "lucide:flame-kindling"],
-  [100, "Heartbeat", "lucide:heart-pulse"],
-  [130, "Juggles", "lucide:audio-lines"],
-];
-
-function WhiteEffects({ lamp, change, host }) {
+function Effects({ lamp, change, host }) {
+  const compatible = supportsEffects(lamp);
   const [supported, setSupported] = useState(null);
   useEffect(() => {
+    if (!compatible) return;
     const controller = new AbortController();
     fetch(host + "/json/eff", {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
@@ -387,26 +376,25 @@ function WhiteEffects({ lamp, change, host }) {
       // Older firmware can still use the standard WLED effect IDs.
     });
     return () => controller.abort();
-  }, [host]);
+  }, [host, compatible]);
+
+  const choices = availableEffects(lamp, supported);
+  const selected = selectedEffect(lamp, choices);
+  if (!choices.length) return null;
   return (
     <div className="effects" role="group" aria-label="Effects">
       <h2><Icon name="lucide:layers" /> Effects</h2>
       <div className="effectOptions">
-        {whiteEffects.map(([id, name, icon]) => {
-          const selected = lamp.fx === id;
-          const unavailable = id !== 0 && supported &&
-            supported[id]?.replace(/^[^a-z]+/i, "").trim().toLowerCase() !== name.toLowerCase();
-          return (
-            <Button
-              key={id}
-              text={name}
-              style={selected ? "selected" : "option"}
-              trailingIcon={icon}
-              disabled={unavailable}
-              onClick={() => change({ on: true, fx: id })}
-            />
-          );
-        })}
+        {choices.map(effect => (
+          <button type="button" key={effect.art}
+            aria-pressed={selected === effect}
+            onClick={() => change(effectUpdate(effect, lamp))}>
+            {effect.sky
+              ? <Landscape art={effect.art} sky={effect.sky} />
+              : <EffectArt art={effect.art} />}
+            <span>{effect.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -473,8 +461,8 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
     };
   }, [host]);
   function change(update) {
-    set({ ...lamp, ...update });
     const patch = encode(update);
+    set({ ...lamp, ...update, fx: patch.seg?.[0].fx ?? lamp.fx });
     if (patch.seg && pending.current.seg)
       Object.assign(patch.seg[0], {
         ...pending.current.seg[0],
@@ -607,35 +595,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
           )}
         </article>
       </section>
-      {singleWhiteOutput(lamp) && (
-        <WhiteEffects lamp={lamp} change={change} host={host} />
-      )}
-      {rgb && (
-        <>
-          <h2>
-            <Icon name="lucide:layers" /> Scenes
-          </h2>
-          <footer>
-            {scenes.map(([name, c, b], i) => (
-              <button type="button"
-                key={name}
-                aria-pressed={on && color === c && bri === Math.round(b * 2.55)}
-                onClick={() =>
-                  change({
-                    color: c,
-                    bri: Math.round(b * 2.55),
-                    white: false,
-                    on: true,
-                  })
-                }
-              >
-                <Landscape i={i} />
-                <span>{name}</span>
-              </button>
-            ))}
-          </footer>
-        </>
-      )}
+      <Effects lamp={lamp} change={change} host={host} />
     </main>
   );
 }

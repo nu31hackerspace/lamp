@@ -20,6 +20,8 @@ Caddy in nu31hackerspace/infra routes lamp.nu31.space to lamp_app:8080 over infr
 
 Open **Set up a new WLED controller** on the device list. The guide assumes the [standard WLED access point](https://kno.wled.ge/basics/getting-started/). Switch networks in system settings and enter home credentials directly in WLED. The PWA never receives them. After reconnecting, scan and add the lamp.
 
-## Tunable white effects
+## Effects
 
-The Effects picker appears when WLED reports one logical LED, one segment, tunable white and no RGB. This matches a single analog warm/cool strip. WLED capability data alone cannot distinguish it from a single addressable tunable white pixel. The six choices are Solid color, Candle, Fade, Fire flicker, Heartbeat and Juggles. Juggles responds to WLED audio input or its sound simulation. The picker checks /json/eff for firmware support and uses standard WLED IDs when that endpoint is unavailable. Selecting an effect uses white over black with the default palette and keeps the current brightness and temperature.
+The illustrated picker uses one catalog in `effects.js`. RGBW and RGBW+CCT lamps get Solid color, Candle, Fade, Fire flicker, Heartbeat and Juggles alongside the four color scenes. RGB-only devices keep their color scenes. Lamps reporting one logical LED, one segment and tunable white without RGB get the six WLED effects only.
+
+The picker hides effects missing from the lamp’s `/json/eff` list. When that endpoint is unavailable it falls back to standard WLED IDs. Effects keep the current brightness and temperature and use the selected RGB color or white over black. Juggles responds to WLED audio input or its sound simulation. Color scenes set a solid color and brightness.

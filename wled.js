@@ -19,7 +19,8 @@ export function encode(update) {
       },
     ];
   if (fx !== undefined) {
-    patch.seg = [{ id: 0, fx, pal: 0, col: [[0, 0, 0, 255], [0, 0, 0, 0]] }];
+    const primary = patch.seg?.[0].col[0] ?? [0, 0, 0, 255];
+    patch.seg = [{ id: 0, fx, pal: 0, col: [primary, [0, 0, 0, 0]] }];
   }
   if (cct !== undefined) {
     if (!patch.seg) patch.seg = [{ id: 0 }];

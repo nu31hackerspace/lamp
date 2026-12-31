@@ -4,8 +4,7 @@ import { getIconData, iconToSVG } from "@iconify/utils";
 // Resolve the offline Iconify subset at build time, outside the browser bundle.
 const names = [
   "settings-2", "external-link", "arrow-left", "lightbulb", "sun", "palette",
-  "check", "wifi", "x", "layers", "flame", "flame-kindling", "waves",
-  "heart-pulse", "audio-lines", "plus", "power",
+  "check", "wifi", "x", "layers", "plus", "power",
 ];
 
 export const iconData = Object.fromEntries(names.map(name => {

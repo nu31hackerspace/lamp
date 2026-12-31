@@ -221,3 +221,29 @@ for (const fx of [0, 88, 12, 45, 100, 130]) {
   assert.equal(result.fx, fx);
 }
 console.log("Single tunable white effects passed");
+
+import { availableEffects, effectUpdate, selectedEffect } from "./effects.js";
+const rgbwLamp = { lc: 3, count: 30, segments: 1, color: "#112233", white: false };
+const whiteChoices = availableEffects(single);
+const rgbwChoices = availableEffects(rgbwLamp);
+assert.deepEqual(whiteChoices.map(e => e.fx), [0, 88, 12, 45, 100, 130]);
+assert.ok(whiteChoices.every(e => rgbwChoices.includes(e)));
+assert.equal(rgbwChoices.length, 10);
+assert.equal(new Set(rgbwChoices.map(e => e.art)).size, 10);
+assert.equal(availableEffects({ ...rgbwLamp, lc: 7 }).length, 10);
+assert.equal(availableEffects({ ...rgbwLamp, lc: 1 }).length, 4);
+assert.equal(availableEffects({ ...rgbwLamp, lc: 2 }).length, 0);
+const firmware = [];
+firmware[88] = "Candle";
+firmware[130] = "RSVD";
+assert.deepEqual(availableEffects(single, firmware).map(e => e.fx), [0, 88]);
+const candle = rgbwChoices.find(e => e.fx === 88);
+const candlePatch = encode(effectUpdate(candle, rgbwLamp));
+assert.deepEqual(candlePatch.seg[0].col, [[17, 34, 51, 0], [0, 0, 0, 0]]);
+assert.equal(candlePatch.seg[0].fx, 88);
+const sunset = rgbwChoices.find(e => e.art === "sunset");
+const preset = effectUpdate(sunset, rgbwLamp);
+assert.equal(encode(preset).seg[0].fx, 0);
+assert.equal(selectedEffect({ ...preset, fx: 0 }, rgbwChoices), sunset);
+assert.equal(selectedEffect({ ...preset, fx: 88 }, rgbwChoices), candle);
+console.log("Shared effect catalog, firmware compatibility and RGBW colors passed");
