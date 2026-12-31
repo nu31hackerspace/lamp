@@ -2,7 +2,9 @@
 
 Run npm install on a fresh checkout, then npm run dev. Open http://127.0.0.1:4173 on this computer. The server uses only Node built-ins, so npm start also works directly with a prebuilt dist folder. Run npm test to rebuild and check the WLED and service worker logic.
 
-Choose **Scan for WLED devices** to check saved lamps, wled.local and their reported neighbors. Select **Add** on a result or use **Advanced → Enter IP manually** to enter an IP address or hostname. Then select the saved lamp. Allow local network access if prompted. Power and brightness apply globally. Swatches and scenes select a solid color on segment 0. The first swatch uses the dedicated white channel. Scenes are local shortcuts and do not overwrite WLED presets.
+Choose **Scan for WLED devices** to check saved lamps, wled.local and their reported neighbors. Select **Add** on a result or use **Advanced → Enter IP manually** to enter an IP address or hostname. Then select the saved lamp. Allow local network access if prompted. Power and brightness apply globally. Swatches select a solid color on segment 0. The first swatch uses the dedicated white channel.
+
+For workshop QR codes, use `https://lamp.nu31.space/?add_lamp=wled-42.local`. Supply a hostname without a protocol or path. Students can name the lamp and confirm **Add device**. A saved HTTP address opens its controls directly.
 
 On your phone, open [LAMP_NU31](https://lamp.nu31.space/) once before going offline. Install from the browser menu or Add to Home Screen. The service worker caches only the app. The phone must still reach WLED over Wi-Fi. If the browser blocks HTTP access from HTTPS, use a trusted local HTTPS reverse proxy for WLED and enter its HTTPS origin. Keep the lamp private to your LAN.
 
@@ -16,12 +18,8 @@ GitHub Actions builds and tests the PWA in Docker. Pushes to main publish a comm
 
 Caddy in nu31hackerspace/infra routes lamp.nu31.space to lamp_app:8080 over infra_reverse-proxy. Cloudflare provides DNS and HTTPS. Only static files are served. WLED requests go from the browser directly to the local network.
 
-## First setup after flashing
-
-Open **Set up a new WLED controller** on the device list. The guide assumes the [standard WLED access point](https://kno.wled.ge/basics/getting-started/). Switch networks in system settings and enter home credentials directly in WLED. The PWA never receives them. After reconnecting, scan and add the lamp.
-
 ## Effects
 
-The illustrated picker uses one catalog in `effects.js`. RGBW and RGBW+CCT lamps get Solid color, Candle, Fade, Fire flicker, Heartbeat and Juggles alongside the four color scenes. RGB-only devices keep their color scenes. Lamps reporting one logical LED, one segment and tunable white without RGB get the six WLED effects only.
+Choose **Solid color** to return to steady light. Single-output tunable white lamps get Candle, Fade, Fire flicker and Heartbeat when available. RGB and RGBW lamps also get compatible firmware effects. Juggles requires multiple LEDs.
 
-The picker hides effects missing from the lamp’s `/json/eff` list. When that endpoint is unavailable it falls back to standard WLED IDs. Effects keep the current brightness and temperature and use the selected RGB color or white over black. Juggles responds to WLED audio input or its sound simulation. Color scenes set a solid color and brightness.
+The picker checks segment 0 length and the lamp’s `/json/eff` and `/json/fxdata` lists. Unknown lengths use the single-output filter. Without metadata, only the illustrated catalog is available. Without an effect list, the picker uses standard WLED IDs. Effects keep the current brightness and temperature and use the selected RGB color or white over black. Juggles responds to WLED audio input or its sound simulation.

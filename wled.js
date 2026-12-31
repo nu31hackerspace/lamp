@@ -1,5 +1,5 @@
 export function encode(update) {
-  const { color, white, cct, fx, ...patch } = update;
+  const { color, white, cct, fx, settings, ...patch } = update;
   if (color)
     patch.seg = [
       {
@@ -22,6 +22,8 @@ export function encode(update) {
     const primary = patch.seg?.[0].col[0] ?? [0, 0, 0, 255];
     patch.seg = [{ id: 0, fx, pal: 0, col: [primary, [0, 0, 0, 0]] }];
   }
+  if (settings) patch.seg = [{ id: 0, ...settings }];
+  if (patch.seg) patch.tt = 0;
   if (cct !== undefined) {
     if (!patch.seg) patch.seg = [{ id: 0 }];
     patch.seg[0].cct = cct;
@@ -45,8 +47,10 @@ export async function request(host, patch, warm, previous, previousCount) {
   const data = await r.json();
   const s = data.state ?? data;
   const seg = s.seg.find((x) => x.id === 0);
-  const rgb = seg.col[0];
+  const { col, sx, ix, c1, c2, c3, o1, o2, o3, pal } = seg;
+  const rgb = col[0];
   const leds = data.info?.leds;
+  const length = seg.len ?? (seg.stop - seg.start);
   const lc =
     seg.lc ??
     leds?.seglc?.[0] ??
@@ -54,9 +58,10 @@ export async function request(host, patch, warm, previous, previousCount) {
     previous;
   return {
     lc,
-    count: leds?.count ?? previousCount,
+    count: length || (s.seg.length === 1 ? leds?.count ?? previousCount : undefined),
     segments: s.seg.length,
     fx: seg.fx ?? 0,
+    settings: { col, sx, ix, c1, c2, c3, o1, o2, o3, pal },
     cct: seg.cct ?? 127,
     on: s.on,
     bri: s.bri,

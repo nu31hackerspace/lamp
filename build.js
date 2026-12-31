@@ -1,27 +1,43 @@
 import { iconData } from "./components/ui/icon-data.js";
 import { build } from "esbuild";
-import { cpSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { basename } from "node:path";
+import { unlinkSync, cpSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 const release = JSON.parse(readFileSync("package.json", "utf8")).version;
 cpSync("public", "dist", { recursive: true });
-await build({
+const { metafile } = await build({
   entryPoints: ["app.jsx"],
   define: { __ICONS__: JSON.stringify(iconData), __APP_VERSION__: JSON.stringify(release) },
   bundle: true,
   minify: true,
-  outfile: "dist/app.js",
+  outdir: "dist",
+  entryNames: "[name].[hash]",
+  metafile: true,
 });
+const bundles = Object.keys(metafile.outputs).map(path => basename(path));
+let html = readFileSync("public/index.html", "utf8");
+for (const bundle of bundles) {
+  html = html.replace(`app.${bundle.split(".").pop()}`, bundle);
+}
+writeFileSync("dist/index.html", html);
+for (const file of readdirSync("dist")) {
+  if (/^app(?:\.[A-Z0-9]{8})?\.(js|css)$/.test(file) && !bundles.includes(file))
+    unlinkSync("dist/" + file);
+}
 const version = "lamp-" + release + "-" + Date.now();
 writeFileSync(
   "dist/sw.js",
   `
 const version='${version}'
-const files=${JSON.stringify(["./", ...readdirSync("public"), "app.js", "app.css"])}
+const files=${JSON.stringify(["./", ...readdirSync("public"), ...bundles])}
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting()))
 self.onmessage=e=>{if(e.data==="version")e.ports[0].postMessage(version)}
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('lamp-')||k.startsWith('luma-'))&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{
- if(e.request.method==='GET' && files.some(f=>new URL(f,self.registration.scope).href===e.request.url))
- e.respondWith(caches.open(version).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)))
+ if(e.request.method!=='GET') return
+ const url=new URL(e.request.url)
+ if(e.request.mode==='navigate' && url.searchParams.has('add_lamp')) url.search=''
+ if(files.some(f=>new URL(f,self.registration.scope).href===url.href))
+ e.respondWith(caches.open(version).then(c=>c.match(url.href)).then(r=>r||fetch(e.request)))
 }
 `,
 );

@@ -1,3 +1,11 @@
+export function lampHostname(value) {
+  if (!value || value.length > 253) return null;
+  const labels = value.split(".");
+  if (labels.length < 2 || !/^[a-z]/i.test(labels.at(-1))) return null;
+  return labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+    ? value.toLowerCase() : null;
+}
+
 export function loadDevices(storage) {
   return storage.devices
     ? JSON.parse(storage.devices)

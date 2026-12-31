@@ -1,99 +1,19 @@
+import { ColorPicker, warmWhite } from "./components/ui/color-picker.jsx";
 import { PowerButton } from "./components/ui/power-button.jsx";
 import { Button } from "./components/ui/button.jsx";
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
-import { loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
+import { lampHostname, loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
 import { encode, request, capabilityName } from "./wled.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, IconButton } from "./components/ui/icon.jsx";
 import "./style.css";
 
-import { availableEffects, effectUpdate, selectedEffect, supportsEffects } from "./effects.js";
+import { effectControls, availableEffects, effectUpdate, supportsEffects } from "./effects.js";
 import { EffectArt } from "./components/ui/effect-art.jsx";
 
-const colors = [
-  "#ffcf89",
-  "#ff655e",
-  "#ff9c49",
-  "#ffdc57",
-  "#64e39c",
-  "#51ccff",
-  "#648aff",
-  "#ba91ff",
-  "#ff83c8",
-];
-const initial = { on: true, bri: 191, color: colors[7], white: false };
-function Landscape({ art, sky: [top, bottom, ink] }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 240 120"
-      preserveAspectRatio="xMidYMid slice"
-    >
-      <defs>
-        <linearGradient id={"sky" + art} x2="0" y2="1">
-          <stop stopColor={top} />
-          <stop offset=".72" stopColor={bottom} />
-        </linearGradient>
-      </defs>
-      <rect width="240" height="120" fill={"url(#sky" + art + ")"} />
-      {art !== "forest" && (
-        <circle
-          cx={art === "moon" ? 170 : 145}
-          cy={art === "moon" ? 34 : 57}
-          r={art === "moon" ? 13 : 21}
-          fill={art === "sunset" ? "#ffdf98" : "#efffff"}
-          opacity={art === "ocean" ? 0.48 : 1}
-        />
-      )}
-      {art === "moon" &&
-        Array.from({ length: 38 }, (_, j) => (
-          <circle
-            key={j}
-            cx={(j * 67) % 240}
-            cy={(j * j * 17) % 65}
-            r=".8"
-            fill="white"
-          />
-        ))}
-      {[0, 1, 2].map((j) => (
-        <g
-          key={j}
-          fill={ink}
-          opacity={0.38 + j * 0.28}
-          transform={"translate(0 " + j * 15 + ")"}
-        >
-          <path
-            d={
-              art === "ocean"
-                ? "M0 52 Q50 35 104 57 T240 43 V130 H0Z"
-                : j === 1
-                  ? "M0 66 L53 54 93 63 170 35 193 43 240 19V130H0Z"
-                  : "M0 30 L29 43 56 37 110 65 152 70 209 47 240 55 V130 H0Z"
-            }
-          />
-          {art === "forest" &&
-            Array.from({ length: 38 }, (_, k) => (
-              <path
-                key={k}
-                transform={
-                  "translate(" +
-                  k * 7 +
-                  " " +
-                  (49 + 20 * Math.sin(k * 0.13 + j)) +
-                  ") scale(" +
-                  (0.5 + ((k * 13) % 11) / 10) +
-                  ")"
-                }
-                d="M0 -26L-5 -12H-3L-8 0H-5L-11 14H11L5 0H8L3 -12H5Z"
-              />
-            ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
+const initial = { on: true, bri: 191, color: "#ba91ff", white: false };
 function DeviceRow({ device, open, remember }) {
   const type = capabilityName(device.lc);
   const [status, setStatus] = useState("Checking…");
@@ -111,7 +31,7 @@ function DeviceRow({ device, open, remember }) {
       setPending(true);
     }
     try {
-      const state = await request(device.host, patch, colors[0], device.lc);
+      const state = await request(device.host, patch, warmWhite, device.lc);
       if (id !== revision.current) return;
       remember(device.host, state.lc);
       setStatus(state.on ? "On" : "Off");
@@ -213,6 +133,20 @@ function App() {
   const [editing, edit] = useState(null);
   const dialog = useRef();
   useEffect(() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("add_lamp")) return;
+    const hostname = lampHostname(url.searchParams.get("add_lamp"));
+    url.searchParams.delete("add_lamp");
+    history.replaceState(history.state, "", url);
+    if (!hostname) {
+      alert("Invalid lamp address. Use a hostname like wled-42.local.");
+      return;
+    }
+    const saved = devices.find(device => device.host === "http://" + hostname);
+    if (saved) open(saved);
+    else edit({ suggested: hostname });
+  }, []);
+  useEffect(() => {
     if (updateReady && !selected && !editing) applyUpdate();
   }, [selected, editing]);
   useEffect(() => {
@@ -269,16 +203,6 @@ function App() {
           </p>
         </div>
       )}
-      <details className="advanced setup">
-        <summary>Set up a new WLED controller</summary>
-        <p>1. In Wi-Fi settings, join <b>WLED-AP</b> with password <b>wled1234</b>. Stay connected even if there’s no internet.</p>
-        <p>2. Choose <b>WiFi Setup</b> on the welcome page. If it doesn’t appear, open{" "}
-          <a href="http://4.3.2.1/" target="_blank" rel="noopener noreferrer">WLED at 4.3.2.1</a>{" "}
-          while connected to WLED-AP and choose Config → WiFi Setup.
-        </p>
-        <p>3. Enter your home Wi-Fi name and password in WLED. Select <b>Save &amp; Connect</b>.</p>
-        <p>4. Rejoin your home Wi-Fi, return here and scan below. If the lamp isn’t listed, find its IP in your router and use Advanced.</p>
-      </details>
       <Scan devices={devices} edit={edit} />
       <details className="advanced">
         <summary>Advanced</summary>
@@ -361,41 +285,109 @@ function App() {
   );
 }
 
-function Effects({ lamp, change, host }) {
-  const compatible = supportsEffects(lamp);
-  const [supported, setSupported] = useState(null);
+function useLampList(host, path) {
+  const [list, setList] = useState(null);
   useEffect(() => {
-    if (!compatible) return;
+    if (!host) return;
     const controller = new AbortController();
-    fetch(host + "/json/eff", {
+    fetch(host + "/json/" + path, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
       cache: "no-store",
-    }).then(r => r.ok ? r.json() : null).then(names => {
-      if (Array.isArray(names)) setSupported(names);
+    }).then(r => r.ok ? r.json() : null).then(values => {
+      setList(Array.isArray(values) ? values : []);
     }).catch(() => {
-      // Older firmware can still use the standard WLED effect IDs.
+      if (!controller.signal.aborted) setList([]);
     });
     return () => controller.abort();
-  }, [host, compatible]);
+  }, [host, path]);
+  return list;
+}
 
-  const choices = availableEffects(lamp, supported);
-  const selected = selectedEffect(lamp, choices);
+function EffectSettings({ host, name, metadata, lamp, change }) {
+  const { controls, colors, palette } = effectControls(metadata);
+  const rgb = lamp.lc & 1;
+  const palettes = useLampList(rgb && palette ? host : null, "pal");
+  const settings = lamp.settings ?? {};
+  const update = settings => change({ on: true, settings });
+  function setColor(index, hex, white) {
+    const col = [...(settings.col ?? [])];
+    while (col.length <= index) col.push([0, 0, 0, 0]);
+    col[index] = white ? [0, 0, 0, 255] : [...hex.slice(1).match(/../g).map(byte => parseInt(byte, 16)), 0];
+    update({ col });
+  }
+  return (
+    <div className="effectSettings">
+      <h3>{name}</h3>
+      {!metadata && <small>{metadata === null ? "Loading effect settings…" : "Effect settings unavailable"}</small>}
+      {controls.map(({ key, label, max }) => {
+        if (!max) return (
+          <label key={key}>
+            {label}
+            <input type="checkbox" checked={!!settings[key]}
+              onChange={e => update({ [key]: e.target.checked })} />
+          </label>
+        );
+        const value = settings[key] ?? 0;
+        return (
+          <div key={key}>
+            <div className="row">{label}<output>{value}</output></div>
+            <input type="range" aria-label={label} min="0" max={max} value={value}
+              style={{ "--pct": value * 100 / max + "%" }}
+              onChange={e => update({ [key]: +e.target.value })} />
+          </div>
+        );
+      })}
+      {!!rgb && colors.map(({ index, label }) => {
+        const channels = settings.col?.[index] ?? [0, 0, 0];
+        const hex = "#" + channels.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join("");
+        return (
+          <ColorPicker key={index} title={label}
+            value={channels[3] ? warmWhite : hex}
+            hasWhite={!!(lamp.lc & 2)}
+            onChange={(color, white) => setColor(index, color, white)} />
+        );
+      })}
+      {palette && !!rgb && !!palettes?.length && (
+        <label>
+          Palette
+          <select value={settings.pal ?? 0} onChange={e => update({ pal: +e.target.value })}>
+            {palettes.map((name, id) => typeof name === "string" &&
+              <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
+function Effects({ lamp, change, choices }) {
   if (!choices.length) return null;
+  const extras = choices.filter(effect => !effect.art);
   return (
     <div className="effects" role="group" aria-label="Effects">
       <h2><Icon name="lucide:layers" /> Effects</h2>
       <div className="effectOptions">
-        {choices.map(effect => (
+        {choices.filter(effect => effect.art).map(effect => (
           <button type="button" key={effect.art}
-            aria-pressed={selected === effect}
+            aria-pressed={lamp.fx === effect.fx}
             onClick={() => change(effectUpdate(effect, lamp))}>
-            {effect.sky
-              ? <Landscape art={effect.art} sky={effect.sky} />
-              : <EffectArt art={effect.art} />}
+            <EffectArt art={effect.art} />
             <span>{effect.name}</span>
           </button>
         ))}
       </div>
+      {extras.length > 0 && (
+        <div className="extraEffects">
+          <h3>More effects to try</h3>
+          {extras.map(effect => (
+            <button type="button" key={effect.fx}
+              aria-pressed={lamp.fx === effect.fx}
+              onClick={() => change(effectUpdate(effect, lamp))}>
+              {effect.fx} · {effect.name}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -412,6 +404,11 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
   const rgb = !!(lc & 1),
     hasWhite = !!(lc & 2),
     tunable = !!(lc & 4);
+  const effectHost = supportsEffects(lamp) ? host : null;
+  const supported = useLampList(effectHost, "eff");
+  const metadata = useLampList(effectHost, "fxdata");
+  const choices = availableEffects(lamp, supported, metadata);
+  const activeEffect = lamp.fx && choices.find(effect => effect.fx === lamp.fx);
   const kelvin = cct >= 1000;
   const ratio = kelvin ? (cct - 1000) / 15000 : cct / 255;
   const light =
@@ -428,7 +425,14 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
     const patch = pending.current;
     pending.current = {};
     try {
-      const current = await request(host, patch, colors[0], lastLc.current, lastCount.current);
+      const send = () => request(host, patch, warmWhite, lastLc.current, lastCount.current);
+      let current = await send();
+      const fx = patch.seg?.[0].fx;
+      if (id === generation.current && fx !== undefined && current.fx !== fx &&
+          pending.current.seg?.[0].fx === undefined) {
+        current = await send();
+        if (current.fx !== fx) throw Error();
+      }
       if (id !== generation.current) return;
       lastLc.current = current.lc;
       lastCount.current = current.count;
@@ -438,7 +442,6 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
     } catch {
       if (id === generation.current) {
         report("Disconnected");
-        pending.current = {};
       }
     } finally {
       if (id === generation.current) {
@@ -462,7 +465,11 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
   }, [host]);
   function change(update) {
     const patch = encode(update);
-    set({ ...lamp, ...update, fx: patch.seg?.[0].fx ?? lamp.fx });
+    const segment = patch.seg?.[0];
+    const settings = { ...lamp.settings, ...update.settings };
+    if (segment?.col) settings.col = segment.col;
+    if (segment?.pal !== undefined) settings.pal = segment.pal;
+    set({ ...lamp, ...update, settings, fx: segment?.fx ?? lamp.fx });
     if (patch.seg && pending.current.seg)
       Object.assign(patch.seg[0], {
         ...pending.current.seg[0],
@@ -470,7 +477,8 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
       });
     Object.assign(pending.current, patch);
     clearTimeout(timer.current);
-    timer.current = setTimeout(sync, 90);
+    if (patch.seg?.[0].fx !== undefined) sync();
+    else timer.current = setTimeout(sync, 90);
   }
   return (
     <main
@@ -534,8 +542,8 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
                   change({
                     on: true,
                     cct: +e.target.value,
-                    ...(rgb && hasWhite
-                      ? { white: true, color: colors[0] }
+                    ...(!activeEffect && rgb && hasWhite
+                      ? { white: true, color: warmWhite }
                       : {}),
                   })
                 }
@@ -546,56 +554,17 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
               </div>
             </>
           )}
-          {rgb && (
-            <>
-              <div className="row">
-                <Icon name="lucide:palette" />
-                Color
-                <label title="Custom color">
-                  <Icon name="lucide:plus" size={16} />
-                  Custom
-                  <input
-                    aria-label="Custom color"
-                    type="color"
-                    value={color}
-                    onChange={(e) =>
-                      change({ color: e.target.value, white: false, on: true })
-                    }
-                  />
-                </label>
-              </div>
-              <div className="colors">
-                {colors.map((c, i) =>
-                  i === 0 && !hasWhite ? null : (
-                    <button type="button"
-                      key={c}
-                      title={i ? c : "Warm white"}
-                      aria-label={
-                        [
-                          "Warm white",
-                          "Red",
-                          "Orange",
-                          "Yellow",
-                          "Green",
-                          "Cyan",
-                          "Blue",
-                          "Lavender",
-                          "Pink",
-                        ][i]
-                      }
-                      style={{ background: c }}
-                      onClick={() => change({ color: c, white: !i, on: true })}
-                    >
-                      {color === c && <Icon name="lucide:check" size={17} />}
-                    </button>
-                  ),
-                )}
-              </div>
-            </>
+          {activeEffect ? (
+            <EffectSettings host={host} lamp={lamp} change={change}
+              name={activeEffect.name}
+              metadata={metadata === null ? null : metadata[lamp.fx]} />
+          ) : rgb && (
+            <ColorPicker title="Color" value={color} hasWhite={hasWhite}
+              onChange={(color, white) => change({ color, white, on: true })} />
           )}
         </article>
       </section>
-      <Effects lamp={lamp} change={change} host={host} />
+      <Effects lamp={lamp} change={change} choices={choices} />
     </main>
   );
 }

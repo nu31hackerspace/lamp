@@ -18,6 +18,7 @@ assert.deepEqual(await request(host, {}), {
   count: undefined,
   segments: 1,
   fx: 0,
+  settings: { col: [[17, 34, 51, 0]], sx: undefined, ix: undefined, c1: undefined, c2: undefined, c3: undefined, o1: undefined, o2: undefined, o3: undefined, pal: undefined },
   cct: 127,
   on: true,
   bri: 150,
@@ -30,6 +31,7 @@ assert.equal(calls[1].method, "POST");
 assert.deepEqual(JSON.parse(calls[1].body), {
   on: true,
   bri: 150,
+  tt: 0,
   v: true,
   seg: [{ id: 0, fx: 0, col: [[17, 34, 51, 0]] }],
 });
@@ -49,7 +51,7 @@ const cache = {
       );
   },
   match(req) {
-    return assets.get(req.url);
+    return assets.get(req.url ?? req);
   },
 };
 vm.runInNewContext(readFileSync("dist/sw.js", "utf8"), {
@@ -68,10 +70,14 @@ self.oninstall({
 await task;
 assert.ok(activated);
 self.onmessage({data:"version", ports:[{postMessage: version => assert.ok(readFileSync("dist/update.html","utf8").includes(version))}]});
+const html = readFileSync("dist/index.html", "utf8");
+const script = html.match(/src="(app\.[A-Z0-9]{8}\.js)"/)?.[1];
+const stylesheet = html.match(/href="(app\.[A-Z0-9]{8}\.css)"/)?.[1];
+assert.ok(script && stylesheet, "Expected hashed JS and CSS in index.html");
 for (const file of [
   "./",
-  "app.js",
-  "app.css",
+  script,
+  stylesheet,
   "manifest.webmanifest",
   "192.png",
   "512.png",
@@ -91,6 +97,17 @@ self.onfetch({
     assert.fail();
   },
 });
+task = null;
+self.onfetch({
+  request: { method: "GET", mode: "navigate", url: scope + "?add_lamp=wled-42.local" },
+  respondWith(p) { task = p; },
+});
+assert.equal((await task).toString(), html);
+import { lampHostname } from "./devices.js";
+assert.equal(lampHostname("WLED-42.local"), "wled-42.local");
+assert.equal(lampHostname("lamp.class.example.org"), "lamp.class.example.org");
+for (const value of [null, "", "a..local", "a.local/path", "user@a.local", "https://a.local", "-a.local"])
+  assert.equal(lampHostname(value), null);
 console.log("Mock WLED and offline cache checks passed");
 import { loadDevices, saveDevice } from "./devices.js";
 assert.deepEqual(loadDevices({}), []);
@@ -212,7 +229,7 @@ for (const other of [{count: 2}, {count: undefined}, {segments: 2}, {lc: 7}, {lc
   assert.ok(!singleWhiteOutput({ ...single, ...other }));
 for (const fx of [0, 88, 12, 45, 100, 130]) {
   const patch = encode({on: true, fx, cct: 63});
-  assert.deepEqual(patch, { on: true, seg: [
+  assert.deepEqual(patch, { on: true, tt: 0, seg: [
     {id: 0, fx, cct: 63, pal: 0, col: [[0,0,0,255],[0,0,0,0]]}
   ]});
   global.fetch = async () => Response.json({on: true, bri: 120, seg: patch.seg});
@@ -222,28 +239,56 @@ for (const fx of [0, 88, 12, 45, 100, 130]) {
 }
 console.log("Single tunable white effects passed");
 
-import { availableEffects, effectUpdate, selectedEffect } from "./effects.js";
+import { effectControls, availableEffects, effectUpdate } from "./effects.js";
 const rgbwLamp = { lc: 3, count: 30, segments: 1, color: "#112233", white: false };
 const whiteChoices = availableEffects(single);
 const rgbwChoices = availableEffects(rgbwLamp);
-assert.deepEqual(whiteChoices.map(e => e.fx), [0, 88, 12, 45, 100, 130]);
+assert.deepEqual(whiteChoices.map(e => e.fx), [0, 88, 12, 45, 100]);
 assert.ok(whiteChoices.every(e => rgbwChoices.includes(e)));
-assert.equal(rgbwChoices.length, 10);
-assert.equal(new Set(rgbwChoices.map(e => e.art)).size, 10);
-assert.equal(availableEffects({ ...rgbwLamp, lc: 7 }).length, 10);
-assert.equal(availableEffects({ ...rgbwLamp, lc: 1 }).length, 4);
+assert.equal(rgbwChoices.length, 6);
+assert.equal(new Set(rgbwChoices.map(e => e.art)).size, 6);
+assert.equal(availableEffects({ ...rgbwLamp, lc: 7 }).length, 6);
+assert.equal(availableEffects({ ...rgbwLamp, lc: 1 }).length, 6);
 assert.equal(availableEffects({ ...rgbwLamp, lc: 2 }).length, 0);
 const firmware = [];
 firmware[88] = "Candle";
 firmware[130] = "RSVD";
 assert.deepEqual(availableEffects(single, firmware).map(e => e.fx), [0, 88]);
+firmware[0] = "Solid";
+firmware[1] = "Blink";
+firmware[2] = " ";
+firmware[3] = "Wipe";
+firmware[4] = "Matrix";
+firmware[5] = "Rain";
+firmware[6] = "Image";
+firmware[130] = "Juggles";
+const metadata = ["", "!;!;!;01", "", "!;!;!", ";;;2", ";;;2f", ";;;12"];
+metadata[130] = ";;;01v";
+const ids = lamp => availableEffects(lamp, firmware, metadata).map(e => e.fx);
+assert.deepEqual(ids(rgbwLamp), [0, 88, 130, 1, 3]);
+assert.deepEqual(ids(single), [0, 88]);
+assert.deepEqual(ids({ ...rgbwLamp, count: 1 }), [0, 88, 1]);
+assert.deepEqual(availableEffects(rgbwLamp, firmware).map(e => e.fx), [0, 88, 130]);
+global.fetch = async () => Response.json({
+  info: { leds: { count: 100 } },
+  state: { seg: [{ id: 0, start: 8, stop: 9, lc: 1, col: [[1, 2, 3]] }] },
+});
+assert.deepEqual(ids(await request(host, {})), [0, 88, 1]);
 const candle = rgbwChoices.find(e => e.fx === 88);
 const candlePatch = encode(effectUpdate(candle, rgbwLamp));
 assert.deepEqual(candlePatch.seg[0].col, [[17, 34, 51, 0], [0, 0, 0, 0]]);
 assert.equal(candlePatch.seg[0].fx, 88);
-const sunset = rgbwChoices.find(e => e.art === "sunset");
-const preset = effectUpdate(sunset, rgbwLamp);
-assert.equal(encode(preset).seg[0].fx, 0);
-assert.equal(selectedEffect({ ...preset, fx: 0 }, rgbwChoices), sunset);
-assert.equal(selectedEffect({ ...preset, fx: 88 }, rgbwChoices), candle);
 console.log("Shared effect catalog, firmware compatibility and RGBW colors passed");
+
+const controls = effectControls("!,Width,Blur,,!,Reverse;!,Accent;!;1");
+assert.deepEqual(controls.controls.map(c => [c.key, c.label, c.max]), [
+  ["sx", "Speed", 255], ["ix", "Width", 255], ["c1", "Blur", 255],
+  ["c3", "Custom 3", 31], ["o1", "Reverse", null],
+]);
+assert.deepEqual(controls.colors, [{ index: 0, label: "Primary" }, { index: 1, label: "Accent" }]);
+assert.equal(controls.palette, true);
+assert.deepEqual(effectControls(";;"), { controls: [], colors: [], palette: false });
+assert.deepEqual(effectControls(";,,!;").colors, [{ index: 2, label: "Third color" }]);
+const settings = { col: [[1,2,3,0], [4,5,6,0]], sx: 0, o1: false };
+assert.deepEqual(encode({ settings }), { seg: [{ id: 0, ...settings }], tt: 0 });
+assert.deepEqual(effectControls(undefined), { controls: [], colors: [], palette: false });
