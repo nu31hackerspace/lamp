@@ -5,17 +5,17 @@ import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
 import { lampHostname, loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
 import { encode, request, capabilityName } from "./wled.js";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { createRoot } from "react-dom/client";
 import { Icon, IconButton } from "./components/ui/icon.jsx";
 import "./style.css";
 
-import { effectControls, availableEffects, effectUpdate, supportsEffects } from "./effects.js";
+import { availableEffects, otherEffects, effectUpdate } from "./effects.js";
 import { EffectArt } from "./components/ui/effect-art.jsx";
 
 const initial = { on: true, bri: 191, color: "#ba91ff", white: false };
 function DeviceRow({ device, open, remember }) {
-  const type = capabilityName(device.lc);
   const [status, setStatus] = useState("Checking…");
   const [pending, setPending] = useState(false);
   const revision = useRef(0);
@@ -63,7 +63,6 @@ function DeviceRow({ device, open, remember }) {
         <div>
           <b>{device.name}</b>
           <small>{device.host.replace(/^http:\/\//, "")}</small>
-          <small>{type}</small>
         </div>
         {(pending || !ready) && <small>{pending ? "Updating…" : status}</small>}
       </button>
@@ -110,7 +109,7 @@ function Scan({ devices, edit }) {
           <li key={host}>
             <button type="button" className="device" onClick={() => edit({ suggested: host, name, lc })}>
               <i><Icon name="lucide:lightbulb" /></i>
-              <div><b>{name}</b><small>{host.slice(7)} · {capabilityName(lc)}</small></div>
+              <div><b>{name}</b><small>{host.slice(7)}</small></div>
               Add <Icon name="lucide:plus" size={20} />
             </button>
           </li>
@@ -127,57 +126,19 @@ function applyUpdate() {
     location.reload();
 }
 
-function App() {
-  const [devices, update] = useState(() => loadDevices(localStorage));
-  const [selected, select] = useState(null);
-  const [editing, edit] = useState(null);
-  const dialog = useRef();
-  useEffect(() => {
-    const url = new URL(location.href);
-    if (!url.searchParams.has("add_lamp")) return;
-    const hostname = lampHostname(url.searchParams.get("add_lamp"));
-    url.searchParams.delete("add_lamp");
-    history.replaceState(history.state, "", url);
-    if (!hostname) {
-      alert("Invalid lamp address. Use a hostname like wled-42.local.");
-      return;
-    }
-    const saved = devices.find(device => device.host === "http://" + hostname);
-    if (saved) open(saved);
-    else edit({ suggested: hostname });
-  }, []);
-  useEffect(() => {
-    if (updateReady && !selected && !editing) applyUpdate();
-  }, [selected, editing]);
-  useEffect(() => {
-    const back = () => {
-      dialog.current?.close();
-      select(null);
-    };
-    window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
-  }, []);
-  useEffect(() => {
-    if (editing) dialog.current.showModal();
-  }, [editing]);
-  function open(device) {
-    history.pushState({ lamp: true }, "");
-    select(device);
-  }
-  useEffect(() => {
-    localStorage.devices = JSON.stringify(devices);
-    localStorage.removeItem("host");
-  }, [devices]);
-  function remember(host, lc) {
-    update((list) => rememberCapabilities(list, host, lc));
-  }
-  function store(list) {
-    update(list);
-    dialog.current.close();
-  }
-  const page = selected ? (
-    <Controller key={selected.host} {...selected} remember={remember} onSettings={() => edit(selected)} />
-  ) : (
+function devicePath(host) {
+  return "/devices/" + encodeURIComponent(host);
+}
+
+function DeviceDetails({ devices, remember, edit }) {
+  const { host } = useParams();
+  const device = devices.find(d => d.host === host);
+  if (!device) return <Navigate to="/" replace />;
+  return <Controller key={host} {...device} remember={remember} onSettings={() => edit(device)} />;
+}
+
+function DeviceList({ devices, remember, edit, open }) {
+  return (
     <main className="devices">
       <header>
         <strong>
@@ -211,9 +172,59 @@ function App() {
       <small className="appVersion">LAMP_NU31 v{__APP_VERSION__}</small>
     </main>
   );
+}
+
+function App() {
+  const [devices, update] = useState(() => loadDevices(localStorage));
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const [editing, edit] = useState(null);
+  const dialog = useRef();
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("add_lamp")) return;
+    const hostname = lampHostname(url.searchParams.get("add_lamp"));
+    url.searchParams.delete("add_lamp");
+    history.replaceState(history.state, "", url);
+    if (!hostname) {
+      alert("Invalid lamp address. Use a hostname like wled-42.local.");
+      return;
+    }
+    const saved = devices.find(device => device.host === "http://" + hostname);
+    if (saved) open(saved);
+    else edit({ suggested: hostname });
+  }, []);
+  useEffect(() => {
+    if (updateReady && pathname === "/" && !editing) applyUpdate();
+  }, [pathname, editing]);
+  useEffect(() => {
+    dialog.current?.close();
+  }, [pathname]);
+  useEffect(() => {
+    if (editing) dialog.current.showModal();
+  }, [editing]);
+  function open(device) {
+    navigate(devicePath(device.host), { state: { fromList: pathname === "/" } });
+  }
+  useEffect(() => {
+    localStorage.devices = JSON.stringify(devices);
+    localStorage.removeItem("host");
+  }, [devices]);
+  function remember(host, lc) {
+    update((list) => rememberCapabilities(list, host, lc));
+  }
+  function store(list) {
+    // Commit address changes with the router transition so the old route never sees a missing device.
+    React.startTransition(() => update(list));
+    dialog.current.close();
+  }
   return (
     <>
-      {page}
+      <Routes>
+        <Route path="/" element={<DeviceList devices={devices} remember={remember} edit={edit} open={open} />} />
+        <Route path="/devices/:host" element={<DeviceDetails devices={devices} remember={remember} edit={edit} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
       <dialog aria-label={editing?.host ? "Device settings" : "Add device"} ref={dialog} onClose={() => edit(null)}>
         {editing && (
           <form
@@ -227,7 +238,11 @@ function App() {
                     nickname.value,
                     device.value,
                 );
-                if (editing.host) select(next[devices.findIndex(d => d.host === editing.host)]);
+                if (editing.host) {
+                  const saved = next[devices.findIndex(d => d.host === editing.host)];
+                  if (saved.host !== editing.host)
+                    navigate(devicePath(saved.host), { replace: true, state });
+                }
                 store(editing.suggested
                   ? rememberCapabilities(next, editing.suggested, editing.lc)
                   : next);
@@ -274,7 +289,7 @@ function App() {
                 <Button text="Remove device" style="danger" onClick={() => {
                   if (!confirm("Remove " + editing.name + " from this app?")) return;
                   store(devices.filter((d) => d.host !== editing.host));
-                  history.back();
+                  navigate("/", { replace: true });
                 }} />
               </>
             )}
@@ -285,7 +300,7 @@ function App() {
   );
 }
 
-function useLampList(host, path) {
+function useLampList(host, path, liveAudio) {
   const [list, setList] = useState(null);
   useEffect(() => {
     if (!host) return;
@@ -299,14 +314,14 @@ function useLampList(host, path) {
       if (!controller.signal.aborted) setList([]);
     });
     return () => controller.abort();
-  }, [host, path]);
+  }, [host, path, liveAudio]);
   return list;
 }
 
-function EffectSettings({ host, name, metadata, lamp, change }) {
-  const { controls, colors, palette } = effectControls(metadata);
+function EffectSettings({ host, effect, lamp, change }) {
+  const { name, controls, colors, palette, defaults } = effect;
   const rgb = lamp.lc & 1;
-  const palettes = useLampList(rgb && palette ? host : null, "pal");
+  const palettes = useLampList(rgb && palette ? host : null, "pal", lamp.liveAudio);
   const settings = lamp.settings ?? {};
   const update = settings => change({ on: true, settings });
   function setColor(index, hex, white) {
@@ -318,16 +333,15 @@ function EffectSettings({ host, name, metadata, lamp, change }) {
   return (
     <div className="effectSettings">
       <h3>{name}</h3>
-      {!metadata && <small>{metadata === null ? "Loading effect settings…" : "Effect settings unavailable"}</small>}
       {controls.map(({ key, label, max }) => {
         if (!max) return (
           <label key={key}>
             {label}
-            <input type="checkbox" checked={!!settings[key]}
+            <input type="checkbox" checked={settings[key] ?? defaults[key]}
               onChange={e => update({ [key]: e.target.checked })} />
           </label>
         );
-        const value = settings[key] ?? 0;
+        const value = settings[key] ?? defaults[key];
         return (
           <div key={key}>
             <div className="row">{label}<output>{value}</output></div>
@@ -350,7 +364,7 @@ function EffectSettings({ host, name, metadata, lamp, change }) {
       {palette && !!rgb && !!palettes?.length && (
         <label>
           Palette
-          <select value={settings.pal ?? 0} onChange={e => update({ pal: +e.target.value })}>
+          <select value={settings.pal ?? defaults.pal} onChange={e => update({ pal: +e.target.value })}>
             {palettes.map((name, id) => typeof name === "string" &&
               <option key={id} value={id}>{name}</option>)}
           </select>
@@ -360,39 +374,57 @@ function EffectSettings({ host, name, metadata, lamp, change }) {
   );
 }
 
-function Effects({ lamp, change, choices }) {
-  if (!choices.length) return null;
-  const extras = choices.filter(effect => !effect.art);
+function EffectList({ lamp, change, choices }) {
+  const extras = [...choices].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <div className="extraEffects">
+      {extras.map(effect => (
+        <button type="button" key={effect.fx}
+          aria-pressed={lamp.fx === effect.fx}
+          onClick={() => change(effectUpdate(effect, lamp))}>
+          {effect.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Effects({ lamp, change, main, other }) {
+  if (!main.length) return null;
   return (
     <div className="effects" role="group" aria-label="Effects">
-      <h2><Icon name="lucide:layers" /> Effects</h2>
+      <h2>
+        <Icon name="lucide:layers" /> Effects
+        {lamp.audioSource === "I2S digital" && typeof lamp.liveAudio === "boolean" && (
+          <button type="button" role="switch" aria-checked={lamp.liveAudio}
+            onClick={() => change({ liveAudio: !lamp.liveAudio })}>
+            Live audio
+          </button>
+        )}
+      </h2>
       <div className="effectOptions">
-        {choices.filter(effect => effect.art).map(effect => (
-          <button type="button" key={effect.art}
+        {main.map(effect => (
+          <button type="button" key={effect.fx}
             aria-pressed={lamp.fx === effect.fx}
             onClick={() => change(effectUpdate(effect, lamp))}>
-            <EffectArt art={effect.art} />
+            <EffectArt fx={effect.fx} />
             <span>{effect.name}</span>
           </button>
         ))}
       </div>
-      {extras.length > 0 && (
-        <div className="extraEffects">
-          <h3>More effects to try</h3>
-          {extras.map(effect => (
-            <button type="button" key={effect.fx}
-              aria-pressed={lamp.fx === effect.fx}
-              onClick={() => change(effectUpdate(effect, lamp))}>
-              {effect.fx} · {effect.name}
-            </button>
-          ))}
-        </div>
+      {other.length > 0 && (
+        <details className="advanced">
+          <summary>other ({other.length})</summary>
+          <EffectList lamp={lamp} change={change} choices={other} />
+        </details>
       )}
     </div>
   );
 }
 
 function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
   const [lamp, set] = useState({ ...initial, lc: cachedLc }),
     [status, report] = useState("Connecting");
   const pending = useRef({}),
@@ -404,11 +436,13 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
   const rgb = !!(lc & 1),
     hasWhite = !!(lc & 2),
     tunable = !!(lc & 4);
-  const effectHost = supportsEffects(lamp) ? host : null;
-  const supported = useLampList(effectHost, "eff");
+  const main = availableEffects(lamp);
+  const effectHost = main.length ? host : null;
+  const names = useLampList(effectHost, "eff");
   const metadata = useLampList(effectHost, "fxdata");
-  const choices = availableEffects(lamp, supported, metadata);
-  const activeEffect = lamp.fx && choices.find(effect => effect.fx === lamp.fx);
+  const strip = lamp.count > 1;
+  const other = useMemo(() => otherEffects(names, metadata, strip), [names, metadata, strip]);
+  const activeEffect = lamp.fx && [...main, ...other].find(effect => effect.fx === lamp.fx);
   const kelvin = cct >= 1000;
   const ratio = kelvin ? (cct - 1000) / 15000 : cct / 255;
   const light =
@@ -437,7 +471,10 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
       lastLc.current = current.lc;
       lastCount.current = current.count;
       remember(host, current.lc);
-      if (!Object.keys(pending.current).length) set(current);
+      if (!Object.keys(pending.current).length) {
+        // WLED can omit the source when audio is off or a write returns only state.
+        set(prev => ({ ...current, audioSource: current.audioSource ?? prev.audioSource }));
+      }
       report("Connected");
     } catch {
       if (id === generation.current) {
@@ -488,7 +525,7 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
       }}
     >
       <header>
-        <IconButton label="Back to devices" icon="lucide:arrow-left" onClick={() => history.back()} />
+        <IconButton label="Back to devices" icon="lucide:arrow-left" onClick={() => state?.fromList ? navigate(-1) : navigate("/", { replace: true })} />
         <strong>LAMP_NU31</strong>
         <span className="status" role="status">
           <Icon name="lucide:wifi" size={16} />
@@ -556,18 +593,17 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
           )}
           {activeEffect ? (
             <EffectSettings host={host} lamp={lamp} change={change}
-              name={activeEffect.name}
-              metadata={metadata === null ? null : metadata[lamp.fx]} />
+              effect={activeEffect} />
           ) : rgb && (
             <ColorPicker title="Color" value={color} hasWhite={hasWhite}
               onChange={(color, white) => change({ color, white, on: true })} />
           )}
         </article>
       </section>
-      <Effects lamp={lamp} change={change} choices={choices} />
+      <Effects lamp={lamp} change={change} main={main} other={other} />
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<HashRouter><App /></HashRouter>);
 if ("serviceWorker" in navigator)
   watchUpdates(navigator.serviceWorker, document, window, applyUpdate);

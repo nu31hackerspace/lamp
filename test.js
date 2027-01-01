@@ -14,6 +14,8 @@ global.fetch = async (url, opts) => {
   });
 };
 assert.deepEqual(await request(host, {}), {
+  audioSource: undefined,
+  liveAudio: undefined,
   lc: undefined,
   count: undefined,
   segments: 1,
@@ -227,68 +229,84 @@ assert.ok(singleWhiteOutput(single));
 assert.ok(singleWhiteOutput({ ...single, lc: 4 }));
 for (const other of [{count: 2}, {count: undefined}, {segments: 2}, {lc: 7}, {lc: 2}])
   assert.ok(!singleWhiteOutput({ ...single, ...other }));
-for (const fx of [0, 88, 12, 45, 100, 130]) {
-  const patch = encode({on: true, fx, cct: 63});
+import { availableEffects, otherEffects, effectUpdate } from "./effects.js";
+const rgbwLamp = { lc: 3, count: 30, segments: 1, color: "#112233", white: false };
+const whiteChoices = availableEffects(single);
+const rgbwChoices = availableEffects(rgbwLamp);
+assert.deepEqual(whiteChoices.filter(e => e.audio).map(e => e.fx), [130, 133, 137, 138, 140, 143, 145, 159, 185]);
+assert.deepEqual(availableEffects({ ...rgbwLamp, count: undefined }), whiteChoices);
+assert.deepEqual(availableEffects({ ...rgbwLamp, lc: 2 }), []);
+assert.equal(rgbwChoices.length, 29);
+assert.equal(whiteChoices.length, 10);
+const firmware = ["Solid", "Blink", "RSVD", "Wipe", "-", "Matrix", "New audio", " ", null, "Dual"];
+const metadata = ["", "!,Duty;!,!;!;01", "", "!,!;!,!;!", "", ";;;2f",
+  "Rate,,,,Bin,Filter;!;!;1v;sx=16,c3=99,o1=1,fx=80", "", "", ";;;12"];
+firmware[88] = "Candle";
+metadata[88] = "!,!;!,!;!;01;sx=96,ix=224,pal=0";
+firmware[130] = "Juggles";
+metadata[130] = "!,!;!,!;!;01v";
+const extra = otherEffects(firmware, metadata, true);
+assert.deepEqual(extra.map(e => e.fx), [1, 3, 6, 9, 88]);
+assert.deepEqual(otherEffects(firmware, metadata, false).map(e => e.fx), [1, 88]);
+assert.deepEqual(otherEffects([], metadata, true), []);
+assert.deepEqual(extra.at(-1).defaults, { pal: 0, sx: 96, ix: 224 });
+assert.deepEqual(extra[2].defaults, { pal: 0, si: 0, sx: 16, c3: 16, o1: true });
+assert.equal(encode(effectUpdate(extra[2], rgbwLamp)).seg[0].fx, 6);
+assert.deepEqual(rgbwChoices.filter(e => e.audio).map(e => e.fx), [
+  128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 140, 141, 143,
+  144, 145, 148, 155, 156, 157, 158, 159, 163, 185, 212, 214, 215, 216,
+]);
+for (const effect of rgbwChoices) {
+  const patch = encode(effectUpdate(effect, rgbwLamp));
+  assert.deepEqual(patch.seg[0], {
+    id: 0, fx: effect.fx, ...effect.defaults, col: [[17,34,51,0], [0,0,0,0]],
+  });
+  if (effect.audio) {
+    assert.equal(effect.defaults.si, effect.fx === 131 ? 1 : 0);
+    assert.equal(effect.defaults.pal, effect.fx === 216 ? 54 : 0);
+  }
+  for (const { key, max } of effect.controls) {
+    const value = effect.defaults[key];
+    if (max === null) assert.equal(typeof value, "boolean");
+    else assert.ok(Number.isInteger(value) && value >= 0 && value <= max);
+  }
+}
+for (const effect of whiteChoices) {
+  const patch = encode({ ...effectUpdate(effect, single), cct: 63 });
   assert.deepEqual(patch, { on: true, tt: 0, seg: [
-    {id: 0, fx, cct: 63, pal: 0, col: [[0,0,0,255],[0,0,0,0]]}
+    { id: 0, fx: effect.fx, cct: 63, ...effect.defaults, col: [[0,0,0,255],[0,0,0,0]] }
   ]});
   global.fetch = async () => Response.json({on: true, bri: 120, seg: patch.seg});
   const result = await request(host, patch, "#ffffff", 6, 1);
   assert.ok(singleWhiteOutput(result));
-  assert.equal(result.fx, fx);
+  assert.equal(result.fx, effect.fx);
 }
-console.log("Single tunable white effects passed");
-
-import { effectControls, availableEffects, effectUpdate } from "./effects.js";
-const rgbwLamp = { lc: 3, count: 30, segments: 1, color: "#112233", white: false };
-const whiteChoices = availableEffects(single);
-const rgbwChoices = availableEffects(rgbwLamp);
-assert.deepEqual(whiteChoices.map(e => e.fx), [0, 88, 12, 45, 100]);
-assert.ok(whiteChoices.every(e => rgbwChoices.includes(e)));
-assert.equal(rgbwChoices.length, 6);
-assert.equal(new Set(rgbwChoices.map(e => e.art)).size, 6);
-assert.equal(availableEffects({ ...rgbwLamp, lc: 7 }).length, 6);
-assert.equal(availableEffects({ ...rgbwLamp, lc: 1 }).length, 6);
-assert.equal(availableEffects({ ...rgbwLamp, lc: 2 }).length, 0);
-const firmware = [];
-firmware[88] = "Candle";
-firmware[130] = "RSVD";
-assert.deepEqual(availableEffects(single, firmware).map(e => e.fx), [0, 88]);
-firmware[0] = "Solid";
-firmware[1] = "Blink";
-firmware[2] = " ";
-firmware[3] = "Wipe";
-firmware[4] = "Matrix";
-firmware[5] = "Rain";
-firmware[6] = "Image";
-firmware[130] = "Juggles";
-const metadata = ["", "!;!;!;01", "", "!;!;!", ";;;2", ";;;2f", ";;;12"];
-metadata[130] = ";;;01v";
-const ids = lamp => availableEffects(lamp, firmware, metadata).map(e => e.fx);
-assert.deepEqual(ids(rgbwLamp), [0, 88, 130, 1, 3]);
-assert.deepEqual(ids(single), [0, 88]);
-assert.deepEqual(ids({ ...rgbwLamp, count: 1 }), [0, 88, 1]);
-assert.deepEqual(availableEffects(rgbwLamp, firmware).map(e => e.fx), [0, 88, 130]);
 global.fetch = async () => Response.json({
   info: { leds: { count: 100 } },
   state: { seg: [{ id: 0, start: 8, stop: 9, lc: 1, col: [[1, 2, 3]] }] },
 });
-assert.deepEqual(ids(await request(host, {})), [0, 88, 1]);
-const candle = rgbwChoices.find(e => e.fx === 88);
-const candlePatch = encode(effectUpdate(candle, rgbwLamp));
-assert.deepEqual(candlePatch.seg[0].col, [[17, 34, 51, 0], [0, 0, 0, 0]]);
-assert.equal(candlePatch.seg[0].fx, 88);
-console.log("Shared effect catalog, firmware compatibility and RGBW colors passed");
-
-const controls = effectControls("!,Width,Blur,,!,Reverse;!,Accent;!;1");
-assert.deepEqual(controls.controls.map(c => [c.key, c.label, c.max]), [
-  ["sx", "Speed", 255], ["ix", "Width", 255], ["c1", "Blur", 255],
-  ["c3", "Custom 3", 31], ["o1", "Reverse", null],
-]);
-assert.deepEqual(controls.colors, [{ index: 0, label: "Primary" }, { index: 1, label: "Accent" }]);
-assert.equal(controls.palette, true);
-assert.deepEqual(effectControls(";;"), { controls: [], colors: [], palette: false });
-assert.deepEqual(effectControls(";,,!;").colors, [{ index: 2, label: "Third color" }]);
+assert.deepEqual(availableEffects(await request(host, {})), whiteChoices);
 const settings = { col: [[1,2,3,0], [4,5,6,0]], sx: 0, o1: false };
 assert.deepEqual(encode({ settings }), { seg: [{ id: 0, ...settings }], tt: 0 });
-assert.deepEqual(effectControls(undefined), { controls: [], colors: [], palette: false });
+console.log("RGBW and CCT effect catalogs and defaults passed");
+
+for (const source of ["I2S digital", "UDP sound sync"]) {
+  global.fetch = async () => Response.json({
+    info: { u: { "Audio Source": [source, " - quiet"] } },
+    state: { AudioReactive: { on: true }, seg: [{ id: 0, col: [[1, 2, 3]] }] },
+  });
+  assert.equal((await request(host, {})).audioSource, source);
+}
+
+for (const enabled of [false, true]) {
+  global.fetch = async (url, opts) => {
+    assert.deepEqual(JSON.parse(opts.body), { AudioReactive: { enabled }, v: true });
+    return Response.json({ state: {
+      AudioReactive: { on: enabled }, seg: [{ id: 0, fx: 130, col: [[1,2,3]] }],
+    } });
+  };
+  const result = await request(host, encode({ liveAudio: enabled }));
+  assert.equal(result.liveAudio, enabled);
+  assert.equal(result.fx, 130);
+}
+console.log("Live audio switch passed");

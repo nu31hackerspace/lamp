@@ -1,5 +1,3 @@
-// Adapted from nu31hackerspace/prismo, client/src/components/ui/button.tsx.
-// Copyright (c) 2026 NU 31 Hacker Space. See PRISMO-LICENSE.
 import { cva } from "class-variance-authority";
 import React from "react";
 import { Icon } from "./icon.jsx";

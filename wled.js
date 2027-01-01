@@ -1,5 +1,6 @@
 export function encode(update) {
-  const { color, white, cct, fx, settings, ...patch } = update;
+  const { color, white, cct, fx, settings, liveAudio, ...patch } = update;
+  if (liveAudio !== undefined) patch.AudioReactive = { enabled: liveAudio };
   if (color)
     patch.seg = [
       {
@@ -22,7 +23,7 @@ export function encode(update) {
     const primary = patch.seg?.[0].col[0] ?? [0, 0, 0, 255];
     patch.seg = [{ id: 0, fx, pal: 0, col: [primary, [0, 0, 0, 0]] }];
   }
-  if (settings) patch.seg = [{ id: 0, ...settings }];
+  if (settings) patch.seg = [{ id: 0, ...patch.seg?.[0], ...settings }];
   if (patch.seg) patch.tt = 0;
   if (cct !== undefined) {
     if (!patch.seg) patch.seg = [{ id: 0 }];
@@ -61,6 +62,8 @@ export async function request(host, patch, warm, previous, previousCount) {
     count: length || (s.seg.length === 1 ? leds?.count ?? previousCount : undefined),
     segments: s.seg.length,
     fx: seg.fx ?? 0,
+    audioSource: data.info?.u?.["Audio Source"]?.[0],
+    liveAudio: s.AudioReactive?.on ?? s.AudioReactive?.enabled,
     settings: { col, sx, ix, c1, c2, c3, o1, o2, o3, pal },
     cct: seg.cct ?? 127,
     on: s.on,

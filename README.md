@@ -20,6 +20,10 @@ Caddy in nu31hackerspace/infra routes lamp.nu31.space to lamp_app:8080 over infr
 
 ## Effects
 
-Choose **Solid color** to return to steady light. Single-output tunable white lamps get Candle, Fade, Fire flicker and Heartbeat when available. RGB and RGBW lamps also get compatible firmware effects. Juggles requires multiple LEDs.
+The [main catalog](effects.js) always starts with Solid color and includes 28 audio-reactive effects for the RGBW rings or nine for a single-output CCT bar. The rings use segment 0 as a single strip.
 
-The picker checks segment 0 length and the lamp’s `/json/eff` and `/json/fxdata` lists. Unknown lengths use the single-output filter. Without metadata, only the illustrated catalog is available. Without an effect list, the picker uses standard WLED IDs. Effects keep the current brightness and temperature and use the selected RGB color or white over black. Juggles responds to WLED audio input or its sound simulation.
+Expand **other** for the lamp’s remaining effects. The PWA reads names from `/json/eff` and controls, defaults and compatibility from `/json/fxdata`. It skips reserved slots, main catalog IDs and matrix-only modes. If metadata is missing, unmarked modes default to strip compatibility and may lack controls. Without an effect list the main section still works.
+
+Color-based effects depend on the controller converting RGB to white. The bar uses white over black and keeps its color temperature. RGBW effects start with the selected color or white over black. Selecting an effect reapplies its defaults and preserves brightness.
+
+On lamps reporting WLED AudioReactive state and an I2S digital input, **Live audio** toggles the audio module for the whole lamp. Switching it off keeps the selected effect running with simulated sound. A quiet live microphone can still produce little movement. The firmware must include the listed modes, including 1D particle support for PS effects. Palette names come from `/json/pal`.

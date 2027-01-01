@@ -276,6 +276,25 @@ h2 {
   font-size: 22px;
   margin: 0 0 21px;
 }
+.effects [role="switch"] {
+  margin-left: auto;
+  min-height: 44px;
+  gap: 10px;
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+}
+.effects [role="switch"]::after {
+  content: "";
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 12px, white 8px, transparent 9px) #645f6d;
+}
+.effects [aria-checked="true"]::after {
+  background: radial-gradient(circle at 32px, #241934 8px, transparent 9px) #cdb1ff;
+}
+.effects [role="switch"]:focus-visible { outline: 2px solid white; }
+.effects .extraEffects { margin-top: 16px; }
 .extraEffects button {
   width: 100%;
   min-height: 44px;
@@ -321,9 +340,11 @@ h2 {
   inset: 0;
   padding: 18px;
   display: flex;
-  align-items: end;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
   font-weight: 600;
-  background: linear-gradient(transparent 35%, #080416d9);
+  background: linear-gradient(transparent 15%, #080416ed);
   text-shadow: 0 1px 4px #180f25;
 }
 dialog {
