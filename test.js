@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { encode, request, singleWhiteOutput } from "./wled.js";
+import { encode, request, singleWhiteOutput, hasDigitalMic } from "./wled.js";
 const host = "http://wled.local";
 const calls = [];
 global.fetch = async (url, opts) => {
@@ -234,9 +234,15 @@ const rgbwLamp = { lc: 3, count: 30, segments: 1, color: "#112233", white: false
 const whiteChoices = availableEffects(single);
 const rgbwChoices = availableEffects(rgbwLamp);
 assert.deepEqual(whiteChoices.filter(e => e.audio).map(e => e.fx), [130, 133, 137, 138, 140, 143, 145, 159, 185]);
-assert.deepEqual(availableEffects({ ...rgbwLamp, count: undefined }), whiteChoices);
+assert.deepEqual(availableEffects({ ...rgbwLamp, count: undefined }), whiteChoices.filter(e => e.fx !== 0));
 assert.deepEqual(availableEffects({ ...rgbwLamp, lc: 2 }), []);
-assert.equal(rgbwChoices.length, 29);
+assert.equal(rgbwChoices.length, 28);
+assert.equal(whiteChoices[0].fx, 0);
+assert.ok(!rgbwChoices.some(e => e.fx === 0));
+assert.deepEqual(encode({ color: "#112233", on: true, liveAudio: false }), {
+  on: true, AudioReactive: { enabled: false }, tt: 0,
+  seg: [{ id: 0, fx: 0, col: [[17, 34, 51, 0]] }],
+});
 assert.equal(whiteChoices.length, 10);
 const firmware = ["Solid", "Blink", "RSVD", "Wipe", "-", "Matrix", "New audio", " ", null, "Dual"];
 const metadata = ["", "!,Duty;!,!;!;01", "", "!,!;!,!;!", "", ";;;2f",
@@ -285,10 +291,15 @@ global.fetch = async () => Response.json({
   info: { leds: { count: 100 } },
   state: { seg: [{ id: 0, start: 8, stop: 9, lc: 1, col: [[1, 2, 3]] }] },
 });
-assert.deepEqual(availableEffects(await request(host, {})), whiteChoices);
+assert.deepEqual(availableEffects(await request(host, {})), whiteChoices.slice(1));
 const settings = { col: [[1,2,3,0], [4,5,6,0]], sx: 0, o1: false };
 assert.deepEqual(encode({ settings }), { seg: [{ id: 0, ...settings }], tt: 0 });
 console.log("RGBW and CCT effect catalogs and defaults passed");
+
+const mic = { enabled: false, digitalmic: { type: 1 }, sync: { mode: 0 } };
+assert.ok(hasDigitalMic({ um: { AudioReactive: mic } }));
+assert.ok(!hasDigitalMic({ um: { AudioReactive: { ...mic, sync: { mode: 2 } } } }));
+assert.ok(!hasDigitalMic({}));
 
 for (const source of ["I2S digital", "UDP sound sync"]) {
   global.fetch = async () => Response.json({

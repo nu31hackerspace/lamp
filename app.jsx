@@ -1,10 +1,10 @@
-import { ColorPicker, warmWhite } from "./components/ui/color-picker.jsx";
+import { ColorPicker, TemperaturePicker, warmWhite } from "./components/ui/color-picker.jsx";
 import { PowerButton } from "./components/ui/power-button.jsx";
 import { Button } from "./components/ui/button.jsx";
 import { watchUpdates } from "./updates.js";
 import { discover } from "./discovery.js";
 import { lampHostname, loadDevices, saveDevice, rememberCapabilities } from "./devices.js";
-import { encode, request, capabilityName } from "./wled.js";
+import { encode, request, capabilityName, hasDigitalMic } from "./wled.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { createRoot } from "react-dom/client";
@@ -318,7 +318,7 @@ function useLampList(host, path, liveAudio) {
   return list;
 }
 
-function EffectSettings({ host, effect, lamp, change }) {
+function EffectSettings({ host, effect, lamp, change, onClose }) {
   const { name, controls, colors, palette, defaults } = effect;
   const rgb = lamp.lc & 1;
   const palettes = useLampList(rgb && palette ? host : null, "pal", lamp.liveAudio);
@@ -330,27 +330,36 @@ function EffectSettings({ host, effect, lamp, change }) {
     col[index] = white ? [0, 0, 0, 255] : [...hex.slice(1).match(/../g).map(byte => parseInt(byte, 16)), 0];
     update({ col });
   }
+  const dialog = useRef();
+  useEffect(() => { dialog.current.showModal(); }, []);
+  const basic = ({ key }) => key === "sx" || key === "ix";
+  const advanced = controls.filter(control => !basic(control));
+  const showPalette = palette && rgb && palettes?.length;
+  function renderControl({ key, label, max }) {
+    if (!max) return (
+      <label key={key}>
+        {label}
+        <input type="checkbox" checked={settings[key] ?? defaults[key]}
+          onChange={e => update({ [key]: e.target.checked })} />
+      </label>
+    );
+    const value = settings[key] ?? defaults[key];
+    return (
+      <div key={key}>
+        <div className="row">{label}<output>{value}</output></div>
+        <input type="range" aria-label={label} min="0" max={max} value={value}
+          style={{ "--pct": value * 100 / max + "%" }}
+          onChange={e => update({ [key]: +e.target.value })} />
+      </div>
+    );
+  }
   return (
-    <div className="effectSettings">
-      <h3>{name}</h3>
-      {controls.map(({ key, label, max }) => {
-        if (!max) return (
-          <label key={key}>
-            {label}
-            <input type="checkbox" checked={settings[key] ?? defaults[key]}
-              onChange={e => update({ [key]: e.target.checked })} />
-          </label>
-        );
-        const value = settings[key] ?? defaults[key];
-        return (
-          <div key={key}>
-            <div className="row">{label}<output>{value}</output></div>
-            <input type="range" aria-label={label} min="0" max={max} value={value}
-              style={{ "--pct": value * 100 / max + "%" }}
-              onChange={e => update({ [key]: +e.target.value })} />
-          </div>
-        );
-      })}
+    <dialog className="effectSettings" ref={dialog} aria-labelledby="effectTitle" onClose={onClose}>
+      <h2 id="effectTitle">
+        {name}
+        <IconButton label="Close" icon="lucide:x" onClick={() => dialog.current.close()} />
+      </h2>
+      {controls.filter(basic).map(renderControl)}
       {!!rgb && colors.map(({ index, label }) => {
         const channels = settings.col?.[index] ?? [0, 0, 0];
         const hex = "#" + channels.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join("");
@@ -361,27 +370,36 @@ function EffectSettings({ host, effect, lamp, change }) {
             onChange={(color, white) => setColor(index, color, white)} />
         );
       })}
-      {palette && !!rgb && !!palettes?.length && (
-        <label>
-          Palette
-          <select value={settings.pal ?? defaults.pal} onChange={e => update({ pal: +e.target.value })}>
-            {palettes.map((name, id) => typeof name === "string" &&
-              <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+      {(advanced.length > 0 || !!showPalette) && (
+        <details className="advanced">
+          <summary>Advanced settings</summary>
+          {advanced.map(renderControl)}
+          {!!showPalette && (
+            <label>
+              Palette
+              <select value={settings.pal ?? defaults.pal} onChange={e => update({ pal: +e.target.value })}>
+                {palettes.map((name, id) => typeof name === "string" &&
+                  <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
+        </details>
       )}
-    </div>
+      {(controls.length > 0 || !!showPalette) && (
+        <Button style="ghost" text="Reset to defaults" onClick={() => update(defaults)} />
+      )}
+    </dialog>
   );
 }
 
-function EffectList({ lamp, change, choices }) {
+function EffectList({ lamp, select, choices }) {
   const extras = [...choices].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="extraEffects">
       {extras.map(effect => (
         <button type="button" key={effect.fx}
           aria-pressed={lamp.fx === effect.fx}
-          onClick={() => change(effectUpdate(effect, lamp))}>
+          onClick={() => select(effect)}>
           {effect.name}
         </button>
       ))}
@@ -389,24 +407,34 @@ function EffectList({ lamp, change, choices }) {
   );
 }
 
-function Effects({ lamp, change, main, other }) {
+function Effects({ host, lamp, change, main, other, active }) {
+  const [editing, edit] = useState(null);
+  const customizable = active && (active.controls.length > 0 ||
+    (!!(lamp.lc & 1) && (active.colors.length > 0 || active.palette)));
+  useEffect(() => { edit(null); }, [lamp.fx]);
+  function select(effect) {
+    if (effect.fx !== lamp.fx) change(effectUpdate(effect, lamp));
+    else if (customizable) edit(effect.fx);
+  }
   if (!main.length) return null;
   return (
     <div className="effects" role="group" aria-label="Effects">
       <h2>
         <Icon name="lucide:layers" /> Effects
-        {lamp.audioSource === "I2S digital" && typeof lamp.liveAudio === "boolean" && (
-          <button type="button" role="switch" aria-checked={lamp.liveAudio}
-            onClick={() => change({ liveAudio: !lamp.liveAudio })}>
-            Live audio
-          </button>
-        )}
       </h2>
+      {customizable && (
+        <Button style="ghost" text={`Customize ${active.name}`} trailingIcon="lucide:settings-2"
+          onClick={() => edit(active.fx)} />
+      )}
+      {active && editing === active.fx && (
+        <EffectSettings host={host} lamp={lamp} change={change} effect={active}
+          onClose={() => edit(null)} />
+      )}
       <div className="effectOptions">
         {main.map(effect => (
           <button type="button" key={effect.fx}
             aria-pressed={lamp.fx === effect.fx}
-            onClick={() => change(effectUpdate(effect, lamp))}>
+            onClick={() => select(effect)}>
             <EffectArt fx={effect.fx} />
             <span>{effect.name}</span>
           </button>
@@ -415,7 +443,7 @@ function Effects({ lamp, change, main, other }) {
       {other.length > 0 && (
         <details className="advanced">
           <summary>other ({other.length})</summary>
-          <EffectList lamp={lamp} change={change} choices={other} />
+          <EffectList lamp={lamp} select={select} choices={other} />
         </details>
       )}
     </div>
@@ -436,13 +464,28 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
   const rgb = !!(lc & 1),
     hasWhite = !!(lc & 2),
     tunable = !!(lc & 4);
+  const [digitalMic, setDigitalMic] = useState(false);
+  const checkMic = lamp.liveAudio === false && !lamp.audioSource && !digitalMic;
+  useEffect(() => {
+    if (!checkMic) return;
+    const controller = new AbortController();
+    fetch(host + "/json/cfg", {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+      cache: "no-store",
+    }).then(r => r.ok ? r.json() : null).then(config => {
+      setDigitalMic(hasDigitalMic(config));
+    }).catch(() => setDigitalMic(false));
+    return () => controller.abort();
+  }, [host, checkMic]);
+  const hasLiveAudio = typeof lamp.liveAudio === "boolean" &&
+    (lamp.audioSource ? lamp.audioSource === "I2S digital" : digitalMic);
   const main = availableEffects(lamp);
   const effectHost = main.length ? host : null;
   const names = useLampList(effectHost, "eff");
   const metadata = useLampList(effectHost, "fxdata");
   const strip = lamp.count > 1;
   const other = useMemo(() => otherEffects(names, metadata, strip), [names, metadata, strip]);
-  const activeEffect = lamp.fx && [...main, ...other].find(effect => effect.fx === lamp.fx);
+  const activeEffect = lamp.fx !== 0 && [...main, ...other].find(effect => effect.fx === lamp.fx);
   const kelvin = cct >= 1000;
   const ratio = kelvin ? (cct - 1000) / 15000 : cct / 255;
   const light =
@@ -561,46 +604,29 @@ function Controller({ host, name, lc: cachedLc, remember, onSettings }) {
             style={{ "--pct": bri / 2.55 + "%" }}
             onChange={(e) => change({ bri: +e.target.value, on: true })}
           />
-          {tunable && (
-            <>
-              <div className="row">
-                <Icon name="lucide:sun" />
-                Temperature
-                {kelvin && <output>{cct} K</output>}
-              </div>
-              <input
-                className="temperature"
-                aria-label="White temperature"
-                type="range"
-                min={kelvin ? 1000 : 0}
-                max={kelvin ? 16000 : 255}
-                value={cct}
-                onChange={(e) =>
-                  change({
-                    on: true,
-                    cct: +e.target.value,
-                    ...(!activeEffect && rgb && hasWhite
-                      ? { white: true, color: warmWhite }
-                      : {}),
-                  })
-                }
-              />
-              <div className="ends">
-                <small>Warm</small>
-                <small>Cool</small>
-              </div>
-            </>
+          {hasLiveAudio && (
+            <button type="button" role="switch" aria-checked={lamp.liveAudio}
+              onClick={() => change({ liveAudio: !lamp.liveAudio })}>
+              Live audio
+            </button>
           )}
-          {activeEffect ? (
-            <EffectSettings host={host} lamp={lamp} change={change}
-              effect={activeEffect} />
-          ) : rgb && (
-            <ColorPicker title="Color" value={color} hasWhite={hasWhite}
-              onChange={(color, white) => change({ color, white, on: true })} />
+          {tunable && (
+            <TemperaturePicker cct={cct} kelvin={kelvin} ratio={ratio}
+              onChange={cct => change({
+                on: true, cct,
+                ...(!activeEffect && rgb && hasWhite ? { white: true, color: warmWhite } : {}),
+              })} />
+          )}
+          {rgb && (
+            <ColorPicker title="Color" showSelection={lamp.fx === 0} value={color} hasWhite={hasWhite}
+              onChange={(color, white) => change({
+                color, white, on: true,
+                ...(hasLiveAudio && lamp.liveAudio ? { liveAudio: false } : {}),
+              })} />
           )}
         </article>
       </section>
-      <Effects lamp={lamp} change={change} main={main} other={other} />
+      <Effects host={host} active={activeEffect} lamp={lamp} change={change} main={main} other={other} />
     </main>
   );
 }

@@ -20,10 +20,10 @@ Caddy in nu31hackerspace/infra routes lamp.nu31.space to lamp_app:8080 over infr
 
 ## Effects
 
-The [main catalog](effects.js) always starts with Solid color and includes 28 audio-reactive effects for the RGBW rings or nine for a single-output CCT bar. The rings use segment 0 as a single strip.
+The [main catalog](effects.js) includes 28 audio-reactive effects for the RGBW rings or nine for a single-output CCT bar. On RGB lamps, choosing a color in the main card switches to solid light and turns off Live audio when available. White-only bars retain the Solid color card. The rings use segment 0 as a single strip.
 
 Expand **other** for the lamp’s remaining effects. The PWA reads names from `/json/eff` and controls, defaults and compatibility from `/json/fxdata`. It skips reserved slots, main catalog IDs and matrix-only modes. If metadata is missing, unmarked modes default to strip compatibility and may lack controls. Without an effect list the main section still works.
 
-Color-based effects depend on the controller converting RGB to white. The bar uses white over black and keeps its color temperature. RGBW effects start with the selected color or white over black. Selecting an effect reapplies its defaults and preserves brightness.
+Color-based effects depend on the controller converting RGB to white. The bar uses white over black and keeps its color temperature. RGBW effects start with the selected color or white over black. Switching effects applies the new defaults and preserves brightness. Tap the active effect again or use Customize to adjust it. Changing colors there keeps the effect and audio mode intact.
 
-On lamps reporting WLED AudioReactive state and an I2S digital input, **Live audio** toggles the audio module for the whole lamp. Switching it off keeps the selected effect running with simulated sound. A quiet live microphone can still produce little movement. The firmware must include the listed modes, including 1D particle support for PS effects. Palette names come from `/json/pal`.
+On lamps reporting WLED AudioReactive state and an I2S digital input, **Live audio** toggles the audio module for the whole lamp. When audio is off and WLED omits the source, the app checks `/json/cfg` for a digital microphone with sound sync disabled. Switching it off keeps the selected effect running with simulated sound. A quiet live microphone can still produce little movement. The firmware must include the listed modes, including 1D particle support for PS effects. Palette names come from `/json/pal`.

@@ -1,3 +1,8 @@
+export function hasDigitalMic(config) {
+  const audio = config?.um?.AudioReactive;
+  return audio?.digitalmic?.type > 0 && audio.sync?.mode === 0;
+}
+
 export function encode(update) {
   const { color, white, cct, fx, settings, liveAudio, ...patch } = update;
   if (liveAudio !== undefined) patch.AudioReactive = { enabled: liveAudio };

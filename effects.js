@@ -87,7 +87,8 @@ export function otherEffects(names, metadata, strip) {
 
 export function availableEffects(lamp) {
   if (!(lamp.lc & 1) && !singleWhiteOutput(lamp)) return [];
-  return lamp.count > 1 ? effects : effects.filter(effect => effect.single);
+  return effects.filter(effect => (effect.fx !== 0 || !(lamp.lc & 1)) &&
+    (lamp.count > 1 || effect.single));
 }
 
 export function effectUpdate(effect, lamp) {
